@@ -6535,7 +6535,7 @@ function normalizePhoneSearchValue(value) {
   return String(value ?? '')
     .replace(/[٠-٩]/g, d => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)))
     .replace(/[۰-۹]/g, d => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d)))
-    .replace(/\\D/g, '');
+    .replace(/\D/g, '');
 }
 function studentMatchesSearch(s, query) {
   const q = String(query || '').trim().toLowerCase();
