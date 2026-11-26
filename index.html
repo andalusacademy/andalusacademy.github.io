@@ -6531,14 +6531,32 @@ function getCountedStudentsByCohort(cohort) {
   return getCountedStudents().filter(s => getStudentCohort(s).key === cohort);
 }
 
+function normalizePhoneSearchValue(value) {
+  return String(value ?? '')
+    .replace(/[٠-٩]/g, d => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)))
+    .replace(/[۰-۹]/g, d => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d)))
+    .replace(/\\D/g, '');
+}
+function studentMatchesSearch(s, query) {
+  const q = String(query || '').trim().toLowerCase();
+  if (!q) return true;
+  const qDigits = normalizePhoneSearchValue(q);
+  const textMatch = [s?.name, s?.id, s?.enrollment_number].some(v => String(v ?? '').toLowerCase().includes(q));
+  if (textMatch) return true;
+  if (!qDigits) return false;
+  return [s?.phone, s?.guardian_phone].some(v => {
+    const phone = normalizePhoneSearchValue(v);
+    return phone && phone.includes(qDigits);
+  });
+}
 function getFilteredStudents() {
-  const q = (document.getElementById('search-input')?.value || '').toLowerCase();
+  const q = (document.getElementById('search-input')?.value || '').trim();
   const branch = document.getElementById('filter-branch')?.value || '';
   const prog = document.getElementById('filter-program')?.value || '';
   const category = window.studentsCategory || 'all';
   return allStudents.filter(s => {
     if (!isCountedStudent(s)) return false;
-    const mq = !q || String(s.name || '').toLowerCase().includes(q) || String(s.id || '').toLowerCase().includes(q);
+    const mq = studentMatchesSearch(s, q);
     const mb = !branch || normalizeStudentsBranch(s.branch) === normalizeStudentsBranch(branch);
     const mp = !prog || (s.program_id + '|' + (s.system_name || '')) === prog || (s.program_id + '|') === prog;
     const cohort = getStudentCohort(s);
@@ -16633,9 +16651,7 @@ function globalSearch(query) {
   if (!q) { resultsBox.style.display = 'none'; resultsBox.innerHTML = ''; return; }
 
   globalSearchDebounce = setTimeout(() => {
-    const studentMatches = allStudents.filter(s =>
-      s.name.toLowerCase().includes(q) || s.id.toLowerCase().includes(q) || (s.phone || '').includes(q)
-    ).slice(0, 6);
+    const studentMatches = allStudents.filter(s => studentMatchesSearch(s, q)).slice(0, 8);
     const leadMatches = allLeads.filter(l =>
       l.name.toLowerCase().includes(q) || (l.phone || '').includes(q)
     ).slice(0, 4);
@@ -16645,7 +16661,7 @@ function globalSearch(query) {
       html += '<div class="gs-section-label">👨‍🎓 طلاب</div>';
       html += studentMatches.map(s => `<div class="gs-result-item" onclick="globalSearchGoTo('student','${escapeHtml(s.id)}')">
         <span class="gs-result-icon">👨‍🎓</span>
-        <div class="gs-result-text"><strong>${escapeHtml(s.name)}</strong><span>${escapeHtml(s.id)} — ${escapeHtml(s.branch)} — ${escapeHtml(s.program || '—')}</span></div>
+        <div class="gs-result-text"><strong>${escapeHtml(s.name)}</strong><span>${escapeHtml(s.id)} — ${escapeHtml(s.branch)} — ${escapeHtml(s.program || '—')} · الطالب: ${escapeHtml(s.phone || '—')} · ولي الأمر: ${escapeHtml(s.guardian_phone || '—')}</span></div>
       </div>`).join('');
     }
     if (leadMatches.length) {
