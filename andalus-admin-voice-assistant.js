@@ -39,8 +39,8 @@
       const style = document.createElement('style');
       style.id = STYLE_ID;
       style.textContent = `
-        #${LAUNCH_ID}{position:fixed;left:18px;bottom:18px;z-index:2147482500;border:0;border-radius:999px;padding:13px 18px;background:#172b4d;color:#fff;font:800 14px Cairo,Arial,sans-serif;box-shadow:0 8px 28px #0f172a35;cursor:pointer}
-        #${PANEL_ID}{position:fixed;left:18px;bottom:78px;z-index:2147482501;width:min(390px,calc(100vw - 36px));background:#fff;color:#172b4d;border:1px solid #dbe3ef;border-radius:18px;box-shadow:0 18px 55px #0f172a35;padding:16px;direction:rtl;font-family:Cairo,Arial,sans-serif;display:none}
+        #${LAUNCH_ID}{position:fixed;left:18px;bottom:92px;z-index:2147482500;border:0;border-radius:999px;padding:13px 18px;background:#172b4d;color:#fff;font:800 14px Cairo,Arial,sans-serif;box-shadow:0 8px 28px #0f172a35;cursor:pointer}
+        #${PANEL_ID}{position:fixed;left:18px;bottom:152px;z-index:2147482501;width:min(390px,calc(100vw - 36px));background:#fff;color:#172b4d;border:1px solid #dbe3ef;border-radius:18px;box-shadow:0 18px 55px #0f172a35;padding:16px;direction:rtl;font-family:Cairo,Arial,sans-serif;display:none}
         #${PANEL_ID} .av-head{display:flex;align-items:center;justify-content:space-between;gap:10px;font-weight:900;font-size:16px;margin-bottom:12px}
         #${PANEL_ID} textarea{width:100%;min-height:76px;resize:vertical;border:1px solid #cbd5e1;border-radius:10px;padding:10px;font:13px Cairo,Arial,sans-serif;box-sizing:border-box}
         #${PANEL_ID} button{border:0;border-radius:9px;padding:9px 12px;font:800 12px Cairo,Arial,sans-serif;cursor:pointer}
@@ -50,7 +50,7 @@
         #${PANEL_ID} #andalus-admin-voice-output{font-size:12px;line-height:1.8;background:#f8fafc;border-radius:10px;padding:10px;margin-top:10px;min-height:40px;white-space:pre-wrap}
         #${PANEL_ID} .av-hint{font-size:11px;color:#64748b;line-height:1.7;margin:8px 0}
         #${PANEL_ID} .av-match{display:block;width:100%;text-align:right;margin-top:6px;background:#f1f5f9;color:#172b4d}
-        @media(max-width:600px){#${LAUNCH_ID}{left:12px;bottom:12px}#${PANEL_ID}{left:12px;bottom:68px}}
+        @media(max-width:600px){#${LAUNCH_ID}{left:12px;bottom:88px}#${PANEL_ID}{left:12px;bottom:148px}}
       `;
       document.head.appendChild(style);
     }
