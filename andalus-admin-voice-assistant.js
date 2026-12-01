@@ -139,7 +139,7 @@
       {id:'employees', words:['الموظفين','اداره الموظفين','إدارة الموظفين']}
     ];
     const route = routes.find(item => item.words.some(word => q.includes(normalize(word))));
-    const asksAdd = /^(سجل|اضف|ضيف|ادخل|إدخل|تسجيل) طالب/.test(q) || q.includes('اضافه طالب جديد') || q.includes('إضافة طالب جديد');
+    const asksAdd = /^(سجل|اضف|ضيف|ادخل|إدخل|تسجيل) طالب/.test(q) || q.includes('سجل طالب') || q.includes('ادخل سجل') || q.includes('اضافه طالب جديد');
     const asksStudent = /(افتح|هات|وريني|اعرض|دور|ابحث).*(طالب|الطالب|ملف)/.test(q) || q.includes('مصروفات الطالب') || q.includes('صفحه مصروفات');
     if (asksAdd) return prepareStudent(raw, q);
     if (asksStudent) return findStudent(raw, q);
@@ -156,7 +156,7 @@
       say('ثواني بتحميل قائمة الطلاب…');
       try { await loadStudents(); } catch (_) {}
     }
-    const markers = ['مصروفات الطالب','صفحه مصروفات الطالب','صفحة مصروفات الطالب','ملف الطالب','الطالب','طالب','افتح','هات','وريني','اعرض','دور على','ابحث عن'];
+    const markers = ['مصروفات الطالب','صفحه مصروفات الطالب','صفحة مصروفات الطالب','صفحة','صفحه','افتحلي','افتح','ملف الطالب','الطالب','طالب','هات','وريني','اعرض','دور على','ابحث عن','لي'];
     let query = normalize(raw);
     markers.sort((a,b)=>b.length-a.length).forEach(m => { query = query.replace(normalize(m), ' '); });
     query = query.replace(/^(لي|عن|باسم|اسمه|رقم قيده)\s+/,'').trim();
@@ -186,7 +186,7 @@
 
   function extractField(text, labels) {
     const normalized = normalize(text);
-    const all = ['رقم القيد','القيد','الاسم','هاتف ولي الامر','تليفون ولي الامر','رقم ولي الامر','هاتف الطالب','رقم الهاتف','التليفون','الفرع','البرنامج','الكورس','النظام','الاجمالي','المستحق','السن','العنوان','المؤهل'];
+    const all = ['رقم القيد','القيد','الاسم','هاتف ولي الامر','تليفون ولي الامر','رقم ولي الامر','هاتف الطالب','رقم الهاتف','التليفون','الفرع','البرنامج','الكورس','النظام','الاجمالي','المستحق','السن','العنوان','المؤهل','اسم ولي الامر'];
     const wanted = labels.map(normalize).sort((a,b)=>b.length-a.length);
     for (const label of wanted) {
       const idx = normalized.indexOf(label);
