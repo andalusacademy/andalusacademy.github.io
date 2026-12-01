@@ -9,7 +9,9 @@
   const LAUNCH_ID = 'andalus-admin-voice-launch';
   const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
   let recognition = null;
-  let busy = false;
+  let conversationActive = false;
+  let speaking = false;
+  let restartHandle = null;
 
   const canUse = () => {
     try { return !!(typeof currentUser !== 'undefined' && currentUser && currentUser.role === 'admin'); }
@@ -20,12 +22,18 @@
     if (out) out.textContent = message;
     if ('speechSynthesis' in window) {
       try {
+        if (conversationActive && recognition) { try { recognition.stop(); } catch (_) {} }
         window.speechSynthesis.cancel();
         const utterance = new SpeechSynthesisUtterance(message);
         utterance.lang = 'ar-EG';
         utterance.rate = 0.96;
+        if (conversationActive) speaking = true;
+        utterance.onend = () => { speaking = false; if (conversationActive) scheduleRecognition(500); };
+        utterance.onerror = () => { speaking = false; if (conversationActive) scheduleRecognition(700); };
         window.speechSynthesis.speak(utterance);
-      } catch (_) {}
+      } catch (_) { speaking = false; if (conversationActive) scheduleRecognition(700); }
+    } else if (conversationActive) {
+      scheduleRecognition(500);
     }
   };
   const normalize = (value) => String(value || '').toLowerCase()
@@ -82,37 +90,83 @@
     document.body.appendChild(panel);
     document.getElementById('andalus-admin-voice-close').addEventListener('click', () => { panel.style.display = 'none'; stopListening(); });
     document.getElementById('andalus-admin-voice-run').addEventListener('click', runTypedCommand);
-    document.getElementById('andalus-admin-voice-listen').addEventListener('click', startListening);
+    document.getElementById('andalus-admin-voice-listen').addEventListener('click', toggleConversation);
     document.getElementById('andalus-admin-voice-command').addEventListener('keydown', e => {
       if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); runTypedCommand(); }
     });
   }
 
+  function updateConversationButton() {
+    const button = document.getElementById('andalus-admin-voice-listen');
+    if (button) button.textContent = conversationActive ? '⏹ إيقاف المحادثة' : '🎤 ابدأ المحادثة';
+  }
   function stopListening() {
+    conversationActive = false;
+    speaking = false;
+    if (restartHandle) { clearTimeout(restartHandle); restartHandle = null; }
     if (recognition) { try { recognition.stop(); } catch (_) {} }
     recognition = null;
-    busy = false;
+    updateConversationButton();
+  }
+  function toggleConversation() {
+    if (conversationActive) {
+      stopListening();
+      const out = document.getElementById('andalus-admin-voice-output');
+      if (out) out.textContent = 'تم إيقاف المحادثة. اضغط ابدأ المحادثة عند رغبتك في التحدث من جديد.';
+      return;
+    }
+    startListening();
+  }
+  function scheduleRecognition(delay) {
+    if (!conversationActive || speaking || !SpeechRecognition || restartHandle) return;
+    restartHandle = window.setTimeout(() => {
+      restartHandle = null;
+      startRecognitionSession();
+    }, delay);
   }
   function startListening() {
     if (!canUse()) return say('الميزة متاحة لحساب المدير فقط.');
     if (!SpeechRecognition) return say('التعرف على الصوت غير مدعوم في هذا المتصفح. اكتب الأمر في المربع وسأنفذه.');
-    stopListening();
-    recognition = new SpeechRecognition();
-    recognition.lang = 'ar-EG';
-    recognition.interimResults = false;
-    recognition.maxAlternatives = 1;
-    recognition.onstart = () => say('سامعك… اتكلم دلوقتي.');
-    recognition.onresult = event => {
-      const transcript = event.results?.[0]?.[0]?.transcript || '';
-      document.getElementById('andalus-admin-voice-command').value = transcript;
-      say('سمعت: ' + transcript);
-      runCommand(transcript);
-    };
-    recognition.onerror = event => say(event.error === 'not-allowed' ? 'اسمح للمتصفح باستخدام الميكروفون، أو اكتب الأمر.' : 'الصوت لم يتعرف بوضوح. جرّب مرة أخرى أو اكتب الأمر.');
-    recognition.onend = () => { recognition = null; };
-    try { recognition.start(); } catch (_) { say('تعذر تشغيل الميكروفون. اكتب الأمر بدلًا من ذلك.'); }
+    conversationActive = true;
+    updateConversationButton();
+    const out = document.getElementById('andalus-admin-voice-output');
+    if (out) out.textContent = 'المحادثة مفتوحة. اتكلم بشكل طبيعي، وهرد عليك بعد كل أمر. لإيقاف الاستماع اضغط إيقاف المحادثة.';
+    startRecognitionSession();
   }
-
+  function startRecognitionSession() {
+    if (!conversationActive || !SpeechRecognition || recognition) return;
+    const rec = new SpeechRecognition();
+    recognition = rec;
+    rec.lang = 'ar-EG';
+    rec.continuous = false;
+    rec.interimResults = false;
+    rec.maxAlternatives = 1;
+    rec.onresult = event => {
+      const transcript = event.results?.[0]?.[0]?.transcript || '';
+      const input = document.getElementById('andalus-admin-voice-command');
+      if (input) input.value = transcript;
+      if (transcript) runCommand(transcript);
+      else say('ما سمعتش الأمر بوضوح. قول الأمر تاني.');
+    };
+    rec.onerror = event => {
+      if (event.error === 'not-allowed' || event.error === 'service-not-allowed') {
+        conversationActive = false;
+        updateConversationButton();
+        say('الميكروفون مش مسموح له. فعّل إذن الميكروفون للموقع ثم ابدأ المحادثة من جديد.');
+      } else if (conversationActive && event.error !== 'aborted') {
+        say('الصوت مش واضح عندي. هفضل جاهز واسمعك تاني.');
+      }
+    };
+    rec.onend = () => {
+      if (recognition === rec) recognition = null;
+      if (conversationActive && !speaking) scheduleRecognition(450);
+    };
+    try { rec.start(); }
+    catch (_) {
+      if (recognition === rec) recognition = null;
+      if (conversationActive) scheduleRecognition(1000);
+    }
+  }
   function runTypedCommand() {
     const value = document.getElementById('andalus-admin-voice-command')?.value || '';
     runCommand(value);
