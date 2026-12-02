@@ -17617,7 +17617,7 @@ async function openStudentStudySummary(id){
   await renderStudentStudySummaryQuestion();
 }
 async function openStudentStudySummaryPdf(id){
-  const summary=studySummaryStudentRows.find(x=>String(x.id)===String(id));
+  const summary=(studySummaryStudentRows||[]).find(x=>String(x.id)===String(id));
   if(!summary||![true,1,'1','true','t','TRUE','yes'].includes(summary.has_access)||!summary.has_pdf){showToast('لا توجد صلاحية فعّالة لفتح ملف هذا الملخص.','error');return;}
   if(!studentPortalFaceToken){showToast('انتهت جلسة التحقق؛ سجّل الدخول مرة أخرى.','error');return;}
   const box=document.getElementById('student-portal-content');
@@ -17629,8 +17629,6 @@ async function openStudentStudySummaryPdf(id){
   box.classList.add('study-summary-reader');
   box.innerHTML='<div style="text-align:center;padding:24px;color:var(--muted)">جاري تجهيز عارض الملخص المحمي...</div>';
   try{
-    if(!window.pdfjsLib)throw new Error('عارض PDF الآمن لم يتم تحميله. حدّث الصفحة وحاول مرة أخرى.');
-    window.pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
     const response=await fetch(sb.supabaseUrl+'/functions/v1/get-study-summary-file',{
       method:'POST',
       headers:{'Content-Type':'application/json',apikey:sb.supabaseKey},
@@ -17644,14 +17642,19 @@ async function openStudentStudySummaryPdf(id){
     }
     const buffer=await response.arrayBuffer();
     if(!buffer.byteLength)throw new Error('ملف الملخص فارغ أو غير متاح.');
-    const pdf=await window.pdfjsLib.getDocument({data:new Uint8Array(buffer),isEvalSupported:false}).promise;
+    if(window.__studentStudySummaryPdfBlobUrl){
+      URL.revokeObjectURL(window.__studentStudySummaryPdfBlobUrl);
+      window.__studentStudySummaryPdfBlobUrl=null;
+    }
+    const pdfBlob=new Blob([buffer],{type:'application/pdf'});
+    const pdfUrl=URL.createObjectURL(pdfBlob);
+    window.__studentStudySummaryPdfBlobUrl=pdfUrl;
     box.innerHTML=`
       <style>
-        #ss-secure-pdf-pages{display:grid;gap:14px;background:#475569;padding:10px;border-radius:12px}
-        #ss-secure-pdf-pages .ss-pdf-page{position:relative;background:#fff;overflow:hidden;box-shadow:0 2px 10px #0003;max-width:100%;margin:0 auto}
-        #ss-secure-pdf-pages canvas{display:block;width:100%;height:auto}
-        #ss-secure-pdf-pages .ss-pdf-wm{position:absolute;inset:0;pointer-events:none;z-index:2;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(4,1fr);align-items:center;justify-items:center;overflow:hidden}
-        #ss-secure-pdf-pages .ss-pdf-wm span{color:rgba(15,23,42,.23);font-weight:900;font-size:clamp(10px,1.35vw,16px);transform:rotate(-28deg);white-space:nowrap;text-shadow:0 1px 1px #fff}
+        #ss-original-pdf{position:relative;background:#475569;padding:10px;border-radius:12px;overflow:hidden}
+        #ss-original-pdf iframe{display:block;width:100%;height:78vh;min-height:560px;border:0;border-radius:6px;background:#fff}
+        #ss-original-pdf .ss-original-watermark{position:absolute;inset:12px 10px 10px;pointer-events:none;z-index:2;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(4,1fr);align-items:center;justify-items:center;overflow:hidden}
+        #ss-original-pdf .ss-original-watermark span{color:rgba(15,23,42,.22);font-weight:900;font-size:clamp(11px,1.45vw,17px);transform:rotate(-28deg);white-space:nowrap;text-shadow:0 1px 1px #fff8}
         .study-summary-reader{user-select:none!important;-webkit-user-select:none!important}
         .study-summary-reader.study-summary-obscured{filter:blur(18px)!important;pointer-events:none!important}
       </style>
@@ -17659,31 +17662,13 @@ async function openStudentStudySummaryPdf(id){
         <button class="btn btn-outline btn-sm" onclick="goToPortalStudySummaries()">← رجوع للمكتبة</button>
         <strong>${ssEsc(summary.title)}</strong><span style="font-size:12px;color:#b45309;font-weight:800">نسخة مائية مخصصة</span>
       </div>
-      <div id="ss-secure-pdf-pages"></div>
-      <p style="font-size:11px;color:var(--muted);margin-top:8px">يتم عرض الصفحات كصور داخل الصفحة مع علامة مائية تحمل بيانات حسابك. لا يظهر رابط تنزيل PDF في العارض. قد تظل وسائل الالتقاط الخارجية ممكنة ولا يمكن ضمان منعها نهائيًا.</p>`;
-    const pages=document.getElementById('ss-secure-pdf-pages');
-    for(let pageNo=1;pageNo<=pdf.numPages;pageNo++){
-      const page=await pdf.getPage(pageNo);
-      const base=page.getViewport({scale:1});
-      const availableWidth=Math.max(280,Math.min(box.clientWidth-44,1100));
-      const scale=Math.min(1.65,availableWidth/base.width);
-      const viewport=page.getViewport({scale});
-      const outputScale=Math.min(window.devicePixelRatio||1,1.6);
-      const wrap=document.createElement('div');wrap.className='ss-pdf-page';
-      wrap.style.width=Math.floor(viewport.width)+'px';
-      const canvas=document.createElement('canvas');
-      canvas.width=Math.floor(viewport.width*outputScale);
-      canvas.height=Math.floor(viewport.height*outputScale);
-      canvas.style.width='100%';
-      const context=canvas.getContext('2d',{alpha:false});
-      wrap.appendChild(canvas);
-      const wm=document.createElement('div');wm.className='ss-pdf-wm';wm.setAttribute('aria-hidden','true');
-      wm.innerHTML=Array.from({length:8},()=>'<span>'+ssEsc(watermark)+'</span>').join('');
-      wrap.appendChild(wm);pages.appendChild(wrap);
-      await page.render({canvasContext:context,viewport,transform:outputScale===1?null:[outputScale,0,0,outputScale,0,0]}).promise;
-    }
-    box.oncontextmenu=e=>{e.preventDefault();return false;};
-    ['copy','cut','dragstart','selectstart'].forEach(evt=>box.addEventListener(evt,e=>e.preventDefault()));
+      <div id="ss-original-pdf">
+        <iframe title="ملف الملخص" src="${pdfUrl}#toolbar=0&navpanes=0&scrollbar=1" loading="eager"></iframe>
+        <div class="ss-original-watermark" aria-hidden="true">${Array.from({length:8},()=>'<span>'+ssEsc(watermark)+'</span>').join('')}</div>
+      </div>
+      <p style="font-size:11px;color:var(--muted);margin-top:8px">يتم عرض ملف PDF الأصلي بمحرك المتصفح للحفاظ على الخطوط العربية والتنسيق، مع علامة مائية مخصصة لحسابك. لا يظهر رابط تنزيل مباشر في العارض، وقد تظل وسائل الالتقاط الخارجية ممكنة ولا يمكن ضمان منعها نهائيًا.</p>`;
+    const reader=document.getElementById('ss-original-pdf');
+    ['contextmenu','copy','cut','dragstart'].forEach(evt=>reader.addEventListener(evt,e=>e.preventDefault()));
     if(!window.__studySummaryPdfProtectionInstalled){
       window.__studySummaryPdfProtectionInstalled=true;
       const obscure=()=>{const el=document.getElementById('student-portal-content');if(el?.classList.contains('study-summary-reader'))el.classList.add('study-summary-obscured');};
