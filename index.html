@@ -17713,8 +17713,13 @@ async function renderStudentStudySummaryQuestion(){
       <div style="padding:18px;line-height:2;user-select:none;-webkit-user-select:none">
         <div style="font-weight:900;color:var(--navy);font-size:16px;margin-bottom:14px;white-space:pre-wrap">${ssEsc(q.question_text)}</div>
         ${Array.isArray(q.options)&&q.options.length?'<div style="margin:0 0 16px;padding:12px;background:#f8fafc;border-radius:8px"><strong style="display:block;margin-bottom:8px">الاختيارات</strong><ol style="margin:0;padding-right:22px;line-height:2">'+q.options.map(option=>'<li>'+ssEsc(option)+'</li>').join('')+'</ol></div>':''}
-        <div style="border-top:1px dashed var(--border);padding-top:12px"><div style="font-size:12px;color:#0f766e;font-weight:900;margin-bottom:5px">الإجابة النموذجية</div><div style="font-size:14px;white-space:pre-wrap;line-height:2">${ssEsc(q.answer_text)}</div>
-        ${q.explanation?'<div style="margin-top:12px;background:#f8fafc;border-radius:8px;padding:10px;font-size:12px;line-height:1.8"><strong>توضيح:</strong> '+ssEsc(q.explanation)+'</div>':''}
+        <div style="border-top:1px dashed var(--border);padding-top:12px">
+          <button id="ss-show-answer-btn" type="button" class="btn btn-outline" style="width:100%;margin-bottom:10px" onclick="toggleStudySummaryAnswer()">👁️ إظهار الإجابة</button>
+          <div id="ss-answer-panel" style="display:none">
+            <div style="font-size:12px;color:#0f766e;font-weight:900;margin-bottom:5px">الإجابة النموذجية</div>
+            <div style="font-size:14px;white-space:pre-wrap;line-height:2">${ssEsc(q.answer_text)}</div>
+            ${q.explanation?'<div style="margin-top:12px;background:#f8fafc;border-radius:8px;padding:10px;font-size:12px;line-height:1.8"><strong>توضيح:</strong> '+ssEsc(q.explanation)+'</div>':''}
+          </div>
         </div>
         <div style="margin-top:18px;padding:8px;border:1px dashed #cbd5e1;border-radius:8px;text-align:center;font-size:10px;color:#64748b;pointer-events:none">نسخة مخصصة للطالب: ${ssEsc(unifiedPortalStudent?.name||unifiedPortalStudent?.student_name||'طالب')} · رقم القيد: ${ssEsc(unifiedPortalStudent?.enrollment_number||unifiedPortalStudent?.id||'غير متاح')} — مركز الأندلس للتدريب</div>
       </div>
@@ -17762,6 +17767,14 @@ async function renderStudentStudySummaryQuestion(){
     window.addEventListener('beforeprint',obscure,true);
     window.addEventListener('afterprint',reveal,true);
   }
+}
+function toggleStudySummaryAnswer(){
+  const panel=document.getElementById('ss-answer-panel');
+  const button=document.getElementById('ss-show-answer-btn');
+  if(!panel||!button)return;
+  const isVisible=panel.style.display!=='none';
+  panel.style.display=isVisible?'none':'block';
+  button.textContent=isVisible?'👁️ إظهار الإجابة':'إخفاء الإجابة';
 }
 async function changeStudySummaryQuestion(delta){
   if(!studySummaryActive)return;
