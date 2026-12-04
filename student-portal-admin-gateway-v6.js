@@ -147,9 +147,25 @@
     host.style.display='block';
   }
   function closeGateway() {
-    const host = internalHost();
+    const host = document.getElementById(INTERNAL_ID);
+    // أزل وضع العرض المستقل أولًا حتى لا تظل بقية عناصر النظام مخفية.
     document.body.classList.remove('and-alus-gateway-standalone');
-    if (host) { host.style.display='none'; host.innerHTML=''; }
+    if (host) {
+      host.style.display = 'none';
+      host.innerHTML = '';
+    }
+    // أعد تفعيل لوحة التحكم صراحةً بدل الاعتماد على حالة الصفحة السابقة.
+    if (typeof window.showPage === 'function') {
+      window.showPage('dashboard');
+    } else {
+      document.querySelectorAll('.page').forEach(page => page.classList.remove('active'));
+      document.getElementById('page-dashboard')?.classList.add('active');
+      const title = document.getElementById('page-title');
+      if (title) title.textContent = 'لوحة التحكم';
+      const back = document.getElementById('back-home-btn');
+      if (back) back.style.display = 'none';
+    }
+    window.scrollTo({ top: 0, behavior: 'instant' });
   }
   function showGatewayHome() {
     const host=internalHost(), grid=document.getElementById('nav-cards-grid');
