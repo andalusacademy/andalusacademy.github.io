@@ -140,7 +140,7 @@
     if (!document.getElementById('andalus-gateway-standalone-style')) {
       const style=document.createElement('style');
       style.id='andalus-gateway-standalone-style';
-      style.textContent='body.and-alus-gateway-standalone{overflow:hidden!important} body.and-alus-gateway-standalone > :not(#'+INTERNAL_ID+'){display:none!important} #'+INTERNAL_ID+'{display:block!important} #'+INTERNAL_ID+' > .card{min-height:100dvh;border:0;border-radius:0!important}';
+      style.textContent='body.and-alus-gateway-standalone{overflow:hidden!important} body.and-alus-gateway-standalone > :not(#'+INTERNAL_ID+'){display:none!important} body.and-alus-gateway-standalone #'+INTERNAL_ID+'{display:block!important} #'+INTERNAL_ID+' > .card{min-height:100dvh;border:0;border-radius:0!important}';
       document.head.appendChild(style);
     }
     document.body.classList.add('and-alus-gateway-standalone');
