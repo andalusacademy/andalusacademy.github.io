@@ -154,17 +154,26 @@
       host.style.display = 'none';
       host.innerHTML = '';
     }
-    // أعد تفعيل لوحة التحكم صراحةً بدل الاعتماد على حالة الصفحة السابقة.
-    if (typeof window.showPage === 'function') {
-      window.showPage('dashboard');
-    } else {
-      document.querySelectorAll('.page').forEach(page => page.classList.remove('active'));
-      document.getElementById('page-dashboard')?.classList.add('active');
-      const title = document.getElementById('page-title');
-      if (title) title.textContent = 'لوحة التحكم';
-      const back = document.getElementById('back-home-btn');
-      if (back) back.style.display = 'none';
+    // أعد لوحة التحكم حتى لو حدث خطأ داخل showPage أو تحديث الرسوم.
+    const dashboard = document.getElementById('page-dashboard');
+    try {
+      if (typeof window.showPage === 'function') window.showPage('dashboard');
+    } catch (error) {
+      console.error('[Student Gateway] showPage dashboard failed:', error);
     }
+    // تأكيد حالة العرض مباشرةً؛ لا نعتمد على نجاح أي دالة جانبية.
+    document.querySelectorAll('.page').forEach(page => {
+      page.classList.toggle('active', page.id === 'page-dashboard');
+    });
+    if (dashboard) {
+      dashboard.style.setProperty('display', 'block', 'important');
+      dashboard.removeAttribute('aria-hidden');
+    }
+    const title = document.getElementById('page-title');
+    if (title) title.textContent = 'لوحة التحكم';
+    const back = document.getElementById('back-home-btn');
+    if (back) back.style.display = 'none';
+    if (host) host.style.setProperty('display', 'none', 'important');
     window.scrollTo({ top: 0, behavior: 'instant' });
   }
   function showGatewayHome() {
