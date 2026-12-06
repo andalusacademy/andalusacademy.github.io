@@ -353,20 +353,59 @@
     window.showGoldenLeagueTab('home');
   };
 
-  async function loadGoldenLeagueMonthlyAdmin() {
+  function getGoldenLeagueCycleOptions(){
+    const todayParts=new Intl.DateTimeFormat('en-CA',{timeZone:'Africa/Cairo',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+    const p=todayParts.split('-').map(Number);
+    const today=new Date(Date.UTC(p[0],p[1]-1,p[2]));
+    const anchor=new Date(Date.UTC(2026,9,31));
+    const diff=Math.floor((today-anchor)/86400000);
+    const latest=new Date(anchor.getTime()+Math.floor(diff/28)*28*86400000);
+    const ordinals=['الأولى','الثانية','الثالثة','الرابعة','الخامسة','السادسة','السابعة','الثامنة','التاسعة','العاشرة'];
+    const rows=[];
+    for(let d=new Date(anchor),i=0;d<=latest;d=new Date(d.getTime()+28*86400000),i++){
+      const end=new Date(d.getTime()+27*86400000);
+      const fmt=x=>new Intl.DateTimeFormat('ar-EG',{timeZone:'Africa/Cairo',day:'numeric',month:'long',year:'numeric'}).format(x);
+      rows.push({start:d.toISOString().slice(0,10),label:'الدورة '+(ordinals[i]||('رقم '+(i+1))),range:fmt(d)+' — '+fmt(end),number:i+1});
+    }
+    return rows.reverse();
+  }
+
+  function renderGoldenLeagueCycleCards(selected){
+    const host=document.getElementById('agl-cycle-cards');
+    if(!host)return;
+    const cycles=getGoldenLeagueCycleOptions();
+    host.innerHTML=cycles.map(function(c){
+      const active=c.start===selected;
+      return '<button type="button" class="agl-cycle-card" onclick="loadGoldenLeagueMonthlyAdmin(\''+c.start+'\')" '+
+        'style="text-align:right;border:1px solid '+(active?'#c9a24c':'var(--border)')+';background:'+(active?'#fff8e6':'#fff')+';border-radius:13px;padding:13px;cursor:pointer;box-shadow:'+(active?'0 0 0 2px #c9a24c22':'var(--shadow-sm)')+';">'+
+        '<strong style="display:block;color:var(--navy);font-size:14px;">🏆 '+c.label+'</strong>'+
+        '<span style="display:block;color:var(--muted);font-size:10px;margin-top:5px;">'+c.range+'</span></button>';
+    }).join('');
+  }
+
+  async function loadGoldenLeagueMonthlyAdmin(cycleStart){
     const body=document.getElementById('wq-monthly-leaderboard');
     if(!body)return;
-    body.innerHTML='<tr><td colspan="8" style="text-align:center;padding:12px;">جاري حساب النتائج...</td></tr>';
-    try {
-      const result=await sb.rpc('golden_league_admin_report');
-      if(result.error||!result.data||!result.data.ok)throw new Error(result.error&&result.error.message||'تعذر تحميل الترتيب الشهري');
+    const cycles=getGoldenLeagueCycleOptions();
+    const selected=cycles.find(c=>c.start===cycleStart)||cycles[0];
+    if(!selected)return;
+    window.aglSelectedCycleStart=selected.start;
+    renderGoldenLeagueCycleCards(selected.start);
+    body.innerHTML='<tr><td colspan="8" style="text-align:center;padding:12px;">جاري تحميل '+selected.label+'...</td></tr>';
+    try{
+      const result=await sb.rpc('golden_league_admin_cycle_report',{p_cycle_start:selected.start});
+      if(result.error||!result.data||!result.data.ok)throw new Error(result.error&&result.error.message||'تعذر تحميل نتائج الدورة');
       const rows=result.data.leaderboard||[];
       body.innerHTML=rows.length?rows.map(function(r,i){
-        return '<tr><td>'+(i+1)+'</td><td><strong>'+escapeHtml(r.student_name||'—')+'</strong><div style="font-size:10px;color:var(--muted)">'+escapeHtml(r.student_id||'')+'</div></td>'+
+        return '<tr><td>'+(i+1)+'</td><td><strong>'+escapeHtml(r.student_name||'—')+'</strong></td>'+
           '<td>'+Number(r.week1||0)+'</td><td>'+Number(r.week2||0)+'</td><td>'+Number(r.week3||0)+'</td><td>'+Number(r.week4||0)+'</td>'+
           '<td><strong>'+Number(r.total_points||0)+'</strong></td><td>'+(r.qualified?'<span class="badge badge-success">مؤهل</span>':'<span class="badge badge-gray">غير مؤهل</span>')+'</td></tr>';
-      }).join(''):'<tr><td colspan="8" style="text-align:center;padding:12px;">لا توجد مشاركات في الدورة الحالية.</td></tr>';
-    } catch(e) { body.innerHTML='<tr><td colspan="8" style="color:#b91c1c;padding:12px;">'+escapeHtml(e.message||'تعذر تحميل النتائج')+'</td></tr>'; }
+      }).join(''):'<tr><td colspan="8" style="text-align:center;padding:12px;">لا توجد مشاركات في هذه الدورة.</td></tr>';
+      const title=document.getElementById('agl-selected-cycle-title');
+      if(title)title.textContent='نتيجة '+selected.label+' — '+selected.range;
+    }catch(e){
+      body.innerHTML='<tr><td colspan="8" style="color:#b91c1c;padding:12px;">'+escapeHtml(e.message||'تعذر تحميل النتائج')+'</td></tr>';
+    }
   }
   window.loadGoldenLeagueMonthlyAdmin=loadGoldenLeagueMonthlyAdmin;
 
@@ -407,8 +446,10 @@
       monthly.className='card';
       monthly.id='golden-league-monthly-card';
       monthly.style.marginBottom='16px';
-      monthly.innerHTML='<div class="card-header" style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;"><h3>👑 الترتيب الشهري والتأهل النهائي</h3><button class="btn btn-outline btn-sm" onclick="loadGoldenLeagueMonthlyAdmin()">تحديث</button></div>'+
-        '<div style="padding:8px 14px;color:var(--muted);font-size:12px;">يعرض نقاط الأسابيع الأربعة، ويحدد الطلاب الذين حققوا حدود التأهل 200 / 230 / 260 / 280.</div>'+
+      monthly.innerHTML='<div class="card-header" style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;"><h3>🏆 نتائج دورات دوري الأندلس</h3><button class="btn btn-outline btn-sm" onclick="loadGoldenLeagueMonthlyAdmin()">تحديث</button></div>'+
+        '<div id="agl-cycle-cards" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:9px;padding:12px 14px;"></div>'+
+        '<div id="agl-selected-cycle-title" style="padding:0 14px 8px;font-weight:900;color:var(--navy);font-size:13px;"></div>'+
+        '<div style="padding:0 14px 10px;color:var(--muted);font-size:12px;">اختر أي دورة لعرض ترتيب الطلاب ودرجات الأسابيع الأربعة. الحسابات التجريبية مستبعدة من النتائج.</div>'+
         '<div style="overflow-x:auto;"><table><thead><tr><th>#</th><th>الطالب</th><th>الأسبوع 1</th><th>الأسبوع 2</th><th>الأسبوع 3</th><th>الأسبوع 4</th><th>الإجمالي</th><th>التأهل</th></tr></thead><tbody id="wq-monthly-leaderboard"><tr><td colspan="8">جاري التحميل...</td></tr></tbody></table></div>';
       weeklyCard.insertAdjacentElement('afterend',monthly);
     }
@@ -508,13 +549,33 @@
     (document.head||document.documentElement).appendChild(css);
   })();
 
-  const legacyGoldenLeagueEntry=window.goToPortalWeeklyQuiz;
-  if(typeof legacyGoldenLeagueEntry==='function'){
-    window.goToPortalWeeklyQuiz=async function(){
-      await legacyGoldenLeagueEntry.apply(this,arguments);
-      if(document.getElementById('weekly-quiz-screen')?.style.display!=='none'){
+  // Reliable student entry: show the league screen and surface failures inside it.
+  window.goToPortalWeeklyQuiz=async function(){
+    stopWeeklyQuizAuditCamera();
+    const portal=document.getElementById('student-portal-screen');
+    const screen=document.getElementById('weekly-quiz-screen');
+    const content=document.getElementById('weekly-quiz-content');
+    if(!unifiedPortalStudent?.id){
+      if(portal)portal.style.display='block';
+      showStudentPortalLoginStep();
+      return;
+    }
+    if(screen)screen.style.display='block';
+    if(portal)portal.style.display='none';
+    if(content)content.innerHTML='<p style="text-align:center;padding:22px;">جاري فتح دوري الأندلس...</p>';
+    try{
+      weeklyQuizStudent=unifiedPortalStudent;
+      weeklyQuizFaceToken=await issueStudentDeviceContextToken('weekly_quiz',null);
+      await window.loadWeeklyQuizSection();
+      if(document.querySelector('#weekly-quiz-content .agl-shell')){
         window.showGoldenLeagueTab('board');
+      }else if(content&&!content.querySelector('[role="alert"]')){
+        content.innerHTML='<div role="alert" style="text-align:center;padding:20px;color:#991b1b;">تعذر عرض صفحة الدوري. اضغط إعادة المحاولة.</div><button class="btn btn-gold" style="width:100%;" onclick="goToPortalWeeklyQuiz()">إعادة المحاولة</button><button class="btn btn-outline" style="width:100%;margin-top:8px;" onclick="backToPortalFromWeeklyQuiz()">رجوع لبوابة الطالب</button>';
       }
-    };
-  }
+    }catch(e){
+      console.error('Golden League entry failed:',e);
+      if(screen)screen.style.display='block';
+      if(content)content.innerHTML='<div role="alert" style="text-align:center;padding:20px;color:#991b1b;">'+escapeHtml(e&&e.message||'تعذر فتح دوري الأندلس')+'</div><button class="btn btn-gold" style="width:100%;" onclick="goToPortalWeeklyQuiz()">إعادة المحاولة</button><button class="btn btn-outline" style="width:100%;margin-top:8px;" onclick="backToPortalFromWeeklyQuiz()">رجوع لبوابة الطالب</button>';
+    }
+  };
 })();
