@@ -354,7 +354,7 @@
   };
 
   function getGoldenLeagueCycleOptions(){
-    const todayParts=new Intl.DateTimeFormat('en-CA',{timeZone:'Africa/Cairo',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+    const todayParts=cairoDateString(new Date());
     const p=todayParts.split('-').map(Number);
     const today=new Date(Date.UTC(p[0],p[1]-1,p[2]));
     const anchor=new Date(Date.UTC(2026,9,31));
@@ -367,7 +367,7 @@
       const fmt=x=>new Intl.DateTimeFormat('ar-EG',{timeZone:'Africa/Cairo',day:'numeric',month:'long',year:'numeric'}).format(x);
       rows.push({start:d.toISOString().slice(0,10),label:'الدورة '+(ordinals[i]||('رقم '+(i+1))),range:fmt(d)+' — '+fmt(end),number:i+1});
     }
-    return rows.reverse();
+    return rows;
   }
 
   function renderGoldenLeagueCycleCards(selected){
