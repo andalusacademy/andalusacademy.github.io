@@ -297,9 +297,17 @@
   }
 
   async function openStudentLibrary() {
-    if (!(typeof studentPortalFaceToken !== 'undefined' ? studentPortalFaceToken : null)) return toast('انتهت جلسة التحقق؛ سجّل الدخول مرة أخرى.','error');
     const box = getContent();
-    if (!box) return;
+    if (!box) {
+      toast('تعذر فتح المكتبة: لم يتم العثور على مساحة عرض بوابة الطالب.','error');
+      return;
+    }
+    box.innerHTML = '<div style="padding:20px;text-align:center">جاري فتح مكتبة الفيديوهات...</div>';
+    const sessionToken = videoSessionToken();
+    if (!sessionToken) {
+      box.innerHTML = '<div style="padding:18px;color:#b91c1c">لم يتم فتح المكتبة لأن جلسة التحقق من الطالب غير متاحة. سجّل الخروج ثم ادخل إلى بوابة الطالب وتحقق من الهوية مرة أخرى.</div><button class="btn btn-outline" onclick="renderStudentPortalMenu()">رجوع للبوابة</button>';
+      return;
+    }
     box.innerHTML = '<div style="padding:20px;text-align:center">جاري تحميل مكتبة الفيديوهات...</div>';
     try {
       const {data,error} = await supa().rpc('student_list_academy_videos',{p_session_token:videoSessionToken()});
