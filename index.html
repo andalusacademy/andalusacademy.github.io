@@ -13069,8 +13069,8 @@ function renderExamGradesOverview() {
     renderPaperExamGradesOverview();
     return;
   }
-  const es=document.getElementById('eg-electronic-stats');if(es)es.style.display='grid';
-  const ps=document.getElementById('eg-paper-stats');if(ps)ps.style.display='none';
+  const es=document.getElementById('eg-electronic-stats');if(es)es.style.display=mode==='electronic'?'grid':'none';
+  const ps=document.getElementById('eg-paper-stats');if(ps)ps.style.display=mode==='paper'?'grid':'none';
   const save=document.querySelector('button[onclick="saveExamGradesByMode()"]');if(save){save.style.display=mode==='paper'?'inline-flex':'none';save.textContent='💾 حفظ الدرجات';save.onclick=mode==='paper'?saveExamGradesOverview:saveExamGradesByMode;}
   document.querySelectorAll('.eg-electronic-actions').forEach(e=>e.style.display='flex');
   const table=document.getElementById('exam-grades-overview-grid'); if(!table)return;
