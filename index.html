@@ -12907,9 +12907,23 @@ function setExamGradesRound(round) {
 function getExamGradesMode() {
   return document.getElementById('eg-mode')?.value === 'paper' ? 'paper' : 'electronic';
 }
+function refreshExamGradesSubjectOptions() {
+  const sel=document.getElementById('eg-filter-subject');if(!sel)return;
+  const mode=getExamGradesMode(),old=sel.value,ids=new Set();
+  (allGradesOverviewData||[]).forEach(g=>{
+    const source=mode==='paper'?'paper':'electronic';
+    if(g.grade_1_source===source||g.grade_2_source===source)ids.add(String(g.subject_id));
+  });
+  const internal=(allSubjects||[]).find(x=>String(x.name||'').includes('الباطنه')||String(x.name||'').includes('الباطنة'));
+  if(mode==='paper'&&internal)ids.add(String(internal.id));
+  const options=(allSubjects||[]).filter(x=>String(x.name||'').trim()&&ids.has(String(x.id))).sort((a,b)=>String(a.name).localeCompare(String(b.name),'ar'));
+  sel.innerHTML='<option value="">اختر المادة</option>'+options.map(x=>'<option value="'+escapeHtml(x.id)+'">'+escapeHtml(x.name)+'</option>').join('');
+  if(options.some(x=>String(x.id)===old))sel.value=old;else if(options.length)sel.value=String(options[0].id);
+}
 async function setExamGradesMode(mode) {
   const sel=document.getElementById('eg-mode');
   if(sel)sel.value=mode==='paper'?'paper':'electronic';
+  refreshExamGradesSubjectOptions();
   if(getExamGradesMode()==='paper') await loadPaperExamGrades();
   renderExamGradesOverview();
 }
@@ -12988,7 +13002,11 @@ async function savePaperExamGradesOverview() {
   finally{if(btn){btn.disabled=false;btn.textContent='💾 حفظ الدرجات';}}
 }
 function saveExamGradesByMode() {
-  if(getExamGradesMode()==='paper') return savePaperExamGradesOverview();
+  if(getExamGradesMode()==='paper') {
+    const subject=(allSubjects||[]).find(x=>String(x.id)===String(document.getElementById('eg-filter-subject')?.value||''));
+    if(subject&&(String(subject.name||'').includes('الباطنه')||String(subject.name||'').includes('الباطنة'))) return savePaperExamGradesOverview();
+    return saveExamGradesOverview();
+  }
   showToast('درجات الإلكتروني للعرض فقط، ولم يتم تغييرها.','info');
 }
 function examStudentCourseLabel(s) {
@@ -13039,28 +13057,21 @@ async function loadExamGradesOverview() {
     courseSel.innerHTML = '<option value="">كل المجموعات</option>'+courses.map(x=>'<option value="'+escapeHtml(x)+'">'+escapeHtml(x)+'</option>').join('');
     if (courses.includes(old)) courseSel.value=old;
   }
-  const subjectSel=document.getElementById('eg-filter-subject');
-  if(subjectSel){
-    const old=subjectSel.value;
-    subjectSel.innerHTML='<option value="">اختر المادة</option>'+(allSubjects||[]).slice().sort((a,b)=>String(a.name||'').localeCompare(String(b.name||''),'ar')).map(x=>'<option value="'+escapeHtml(x.id)+'">'+escapeHtml(x.name)+'</option>').join('');
-    if((allSubjects||[]).some(x=>String(x.id)===old)) subjectSel.value=old;
-    else if((allSubjects||[]).some(x=>String(x.name||'').includes('الباطنه')||String(x.name||'').includes('الباطنة'))) {
-      const target=(allSubjects||[]).find(x=>String(x.name||'').includes('الباطنه')||String(x.name||'').includes('الباطنة'));
-      if(target)subjectSel.value=String(target.id);
-    } else if((allSubjects||[]).length===1) subjectSel.value=String(allSubjects[0].id);
-  }
+  refreshExamGradesSubjectOptions();
   if(getExamGradesMode()==='paper') await loadPaperExamGrades();
   renderExamGradesOverview();
 }
 function renderExamGradesOverview() {
   const mode=getExamGradesMode();
-  if(mode==='paper') {
+  const selectedSubject=(allSubjects||[]).find(x=>String(x.id)===String(document.getElementById('eg-filter-subject')?.value||''));
+  const isSpecialPaper=mode==='paper'&&selectedSubject&&(String(selectedSubject.name||'').includes('الباطنه')||String(selectedSubject.name||'').includes('الباطنة'));
+  if(isSpecialPaper) {
     renderPaperExamGradesOverview();
     return;
   }
   const es=document.getElementById('eg-electronic-stats');if(es)es.style.display='grid';
   const ps=document.getElementById('eg-paper-stats');if(ps)ps.style.display='none';
-  const save=document.querySelector('button[onclick="saveExamGradesByMode()"]');if(save)save.style.display='none';
+  const save=document.querySelector('button[onclick="saveExamGradesByMode()"]');if(save){save.style.display=mode==='paper'?'inline-flex':'none';save.textContent='💾 حفظ الدرجات';save.onclick=mode==='paper'?saveExamGradesOverview:saveExamGradesByMode;}
   document.querySelectorAll('.eg-electronic-actions').forEach(e=>e.style.display='flex');
   const table=document.getElementById('exam-grades-overview-grid'); if(!table)return;
   const {students,gradesMap}=getExamGradeRows();
@@ -13073,13 +13084,14 @@ function renderExamGradesOverview() {
     if(examGradesRound===1)return true;
     const g=gradesMap.get(String(s.id)+'::'+String(subject.id));
     const p=Number(subject.pass_grade_1??subject.min_pass??25);
-    return g?.grade_1_source==='electronic' && g.grade_1!=null && Number(g.grade_1)<p;
+    const expectedSource=mode==='paper'?'paper':'electronic';
+    return g?.grade_1_source===expectedSource && g.grade_1!=null && Number(g.grade_1)<p;
   }) : [];
   let done=0;
   const title=document.getElementById('eg-title');
-  if(title)title.textContent=subject ? 'كشف درجات مادة '+subject.name+' — '+(examGradesRound===1?'الدور الأول':'الدور الثاني') : 'كشف درجات المادة';
+  if(title)title.textContent=subject ? (mode==='paper'?'الرصد الورقي — ':'الرصد الإلكتروني — ')+subject.name+' — '+(examGradesRound===1?'الدور الأول':'الدور الثاني') : 'كشف درجات المادة';
   const note=document.getElementById('eg-round-note');
-  if(note)note.textContent=examGradesRound===2?'يعرض الطلاب الذين لم يجتازوا المادة في الدور الأول فقط.':'كل طالب يظهر مرة واحدة داخل المجموعة المختارة. الدرجة النهائية فقط.';
+  if(note)note.textContent=(mode==='paper'?'الدرجات الورقية المسجلة لهذه المادة. ':'الدرجات الإلكترونية المسجلة لهذه المادة. ')+(examGradesRound===2?'يعرض الطلاب الذين لم يجتازوا المادة في الدور الأول فقط.':'كل طالب يظهر مرة واحدة داخل المجموعة المختارة.');
   const stat=(id,val)=>{const el=document.getElementById(id);if(el)el.textContent=val;};
   if(!subject){
     table.innerHTML='<tbody><tr><td style="padding:30px;text-align:center;color:var(--muted);">اختر المادة لعرض كشف مستقل لها.</td></tr></tbody>';
@@ -13087,13 +13099,14 @@ function renderExamGradesOverview() {
   }
   const rows=eligible.map((s,i)=>{
     const rawGrade=gradesMap.get(String(s.id)+'::'+String(subject.id))||{};
-    const g={...rawGrade,[gradeField]:rawGrade[gradeField+'_source']==='electronic'?rawGrade[gradeField]:null};
+    const expectedSource=mode==='paper'?'paper':'electronic';
+    const g={...rawGrade,[gradeField]:rawGrade[gradeField+'_source']===expectedSource?rawGrade[gradeField]:null};
     const value=g[gradeField];
     if(value!=null)done++;
     const source=g[gradeField+'_source'];
     return '<tr><td style="width:55px;">'+(i+1)+'</td><td style="min-width:115px;"><strong>'+escapeHtml(s.enrollment_number??s.registration_number??s.id)+'</strong></td><td style="min-width:190px;text-align:right;"><strong>'+escapeHtml(s.name||'')+'</strong><div style="font-size:10px;color:var(--muted);">'+escapeHtml(s.branch||'')+'</div></td><td style="min-width:140px;"><input type="text" inputmode="decimal" lang="en" dir="ltr" oninput="this.value=toEnglishDigits(this.value)" class="exam-grade-grid-input" data-student="'+escapeHtml(s.id)+'" data-subject="'+escapeHtml(subject.id)+'" data-round="'+examGradesRound+'" value="'+(value!=null?escapeHtml(value):'')+'" min="0" max="'+max+'" step="0.01" placeholder="—" '+(mode==='electronic'?'readonly':'')+' style="width:105px;padding:9px;border:1.5px solid var(--border);border-radius:8px;text-align:center;font-weight:800;font-size:15px;font-family:Arial,sans-serif;direction:ltr;"></td><td style="min-width:90px;">'+(value==null?'<span class="badge badge-gray">لم تُرصد</span>':Number(value)>=pass?'<span class="badge badge-success">ناجح</span>':'<span class="badge badge-danger">راسب</span>')+(source==='electronic'?'<div style="font-size:9px;color:#1d4ed8;">درجة إلكترونية</div>':'')+'</td></tr>';
   }).join('');
-  table.innerHTML='<thead><tr><th>#</th><th>رقم القيد</th><th>اسم الطالب</th><th>الدرجة النهائية / '+max+'</th><th>الحالة</th></tr></thead><tbody>'+(rows||'<tr><td colspan="5" style="padding:25px;text-align:center;">لا يوجد طلاب مطابقون لهذه المجموعة.</td></tr>')+'</tbody>';
+  table.innerHTML='<thead><tr><th>#</th><th>رقم القيد</th><th>اسم الطالب</th><th>'+(mode==='paper'?'الدرجة الورقية':'الدرجة الإلكترونية')+' / '+max+'</th><th>الحالة</th></tr></thead><tbody>'+(rows||'<tr><td colspan="5" style="padding:25px;text-align:center;">لا يوجد طلاب مطابقون لهذه المجموعة.</td></tr>')+'</tbody>';
   stat('eg-stat-total',eligible.length);stat('eg-stat-done',done);stat('eg-stat-pending',eligible.length-done);stat('eg-stat-max',max);
   table.querySelectorAll('.exam-grade-grid-input').forEach((input,i,arr)=>input.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();arr[i+1]?.focus();}}));
 }
