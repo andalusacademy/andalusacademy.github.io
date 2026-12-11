@@ -393,8 +393,11 @@
   function installStudentLibraryTile() {
     const host = getContent();
     const loggedIn = (() => { try { return typeof unifiedPortalStudent !== 'undefined' && !!unifiedPortalStudent?.id; } catch (_) { return false; } })();
-    if (!host || !videoSessionToken() || !loggedIn) { host?.querySelectorAll('[data-academy-video-student-tile]').forEach(el => el.remove()); return; }
+    if (!host) return;
+    // The student tile is part of renderStudentPortalMenu itself. Keep it visible
+    // even while session state is initializing; the click handler validates access.
     if (host.querySelector('[data-academy-video-student-tile]')) return;
+    if (!videoSessionToken() || !loggedIn) return;
 
     const existingTile = [...host.querySelectorAll('button,a,[role="button"],.student-portal-tile')]
       .find(el => !el.closest('[data-academy-video-student-tile]') && (el.textContent || '').trim().length > 2);
