@@ -1394,8 +1394,7 @@ input.invalid,select.invalid{border-color:var(--danger);background:#fef2f2;}
               <div><h2 style="font-size:20px;font-weight:900;">🎯 نظام رصد الدرجات الذكي</h2><p style="font-size:12px;opacity:.82;margin-top:5px;">كشف مستقل لكل مادة ومجموعة — الدرجة النهائية فقط</p></div>
               <div class="eg-electronic-actions" style="display:flex;gap:8px;flex-wrap:wrap;">
                 <button class="btn btn-gold btn-sm" onclick="exportSelectedSubjectGrades()">⬇ تصدير كشف المادة</button>
-                <button class="btn btn-outline btn-sm" style="background:#fff;color:#152238;" onclick="document.getElementById('eg-import-file').click()">⬆ استيراد درجات Excel</button>
-                <input type="file" id="eg-import-file" accept=".xlsx,.xls,.csv" style="display:none" onchange="previewSubjectGradesImport(this)">
+                <span style="font-size:11px;color:#dbeafe;">الإلكتروني للعرض والتصدير فقط</span>
               </div>
             </div>
           </div>
@@ -12967,7 +12966,8 @@ async function savePaperExamGradesOverview() {
   inputs.forEach(input=>{
     const studentId=String(input.dataset.student||'');
     const absent=document.querySelector('.paper-absent-input[data-student="'+studentId+'"]')?.checked===true;
-    const grade=absent?0:Number(input.value);
+    const raw=String(input.value??'').trim();
+    const grade=absent?0:(raw===''?NaN:Number(raw));
     if(!studentId||!Number.isFinite(grade)||grade<0||grade>100){input.style.borderColor='#dc2626';invalid++;return;}
     const old=(paperExamGradesData||[]).find(x=>String(x.student_id)===studentId)||{};
     rows.push({student_id:studentId,subject_id:subjectId,exam_round:examGradesRound,grade,is_absent:absent,exam_date:'2026-12-09',max_grade:100,min_pass:50,sort_order:Number(old.sort_order||0)});
@@ -13073,7 +13073,7 @@ function renderExamGradesOverview() {
     if(examGradesRound===1)return true;
     const g=gradesMap.get(String(s.id)+'::'+String(subject.id));
     const p=Number(subject.pass_grade_1??subject.min_pass??25);
-    return g?.grade_1!=null && Number(g.grade_1)<p;
+    return g?.grade_1_source==='electronic' && g.grade_1!=null && Number(g.grade_1)<p;
   }) : [];
   let done=0;
   const title=document.getElementById('eg-title');
@@ -13110,8 +13110,8 @@ function exportSelectedSubjectGrades(){
   const gradesMap=new Map((allGradesOverviewData||[]).map(g=>[String(g.student_id)+'::'+String(g.subject_id),g]));
   const field=round===1?'grade_1':'grade_2';
   const max=Number(round===1?(subject.max_grade_1??100):(subject.max_grade_2??subject.max_grade_1??100));
-  const eligible=round===1?students:students.filter(s=>{const g=gradesMap.get(String(s.id)+'::'+String(subject.id));return g?.grade_1!=null&&Number(g.grade_1)<Number(subject.pass_grade_1??subject.min_pass??25);});
-  const rows=eligible.map(s=>({ 'رقم القيد':s.enrollment_number??s.registration_number??s.id,'اسم الطالب':s.name,'الدرجة النهائية':gradesMap.get(String(s.id)+'::'+String(subject.id))?.[field]??'','المادة':subject.name,'الفرع':s.branch||'','المجموعة':examStudentCourseLabel(s),'الدور':round,'الدرجة العظمى':max }));
+  const eligible=round===1?students:students.filter(s=>{const g=gradesMap.get(String(s.id)+'::'+String(subject.id));return g?.grade_1_source==='electronic'&&g.grade_1!=null&&Number(g.grade_1)<Number(subject.pass_grade_1??subject.min_pass??25);});
+  const rows=eligible.map(s=>{const g=gradesMap.get(String(s.id)+'::'+String(subject.id))||{};const value=g[field+'_source']==='electronic'?(g[field]??''):'';return { 'رقم القيد':s.enrollment_number??s.registration_number??s.id,'اسم الطالب':s.name,'الدرجة النهائية':value,'المادة':subject.name,'الفرع':s.branch||'','المجموعة':examStudentCourseLabel(s),'الدور':round,'الدرجة العظمى':max };});
   const ws=XLSX.utils.json_to_sheet(rows);ws['!cols']=[{wch:16},{wch:30},{wch:18},{wch:24},{wch:18},{wch:28},{wch:10},{wch:16}];
   const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'درجات المادة');
   const safe=(x)=>String(x||'كل').replace(/[\\/:*?"<>|]/g,'-');
