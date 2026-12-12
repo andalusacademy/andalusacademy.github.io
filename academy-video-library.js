@@ -59,16 +59,21 @@
   }
 
   function ensureAdminPage() {
-    if (!$('page-' + PAGE)) {
-      const host = document.querySelector('#app-screen .content') ||
+    let page = $('page-' + PAGE);
+    if (!page || !page.dataset.academyVideoReady) {
+      const host = document.querySelector('#app-screen > .layout > .main > .content') || document.querySelector('#app-screen .content') ||
         document.querySelector('#app-screen .main .content') ||
         document.querySelector('#app-screen .main') ||
         document.querySelector('#app-screen') ||
         document.querySelector('.app-screen .content');
       if (host) {
-        const page = document.createElement('div');
-        page.id = 'page-' + PAGE;
-        page.className = 'page';
+        if (!page) {
+          page = document.createElement('div');
+          page.id = 'page-' + PAGE;
+          page.className = 'page';
+          host.appendChild(page);
+        }
+        page.dataset.academyVideoReady = '1';
         page.innerHTML = `
         <div class="card" style="padding:18px;margin-bottom:16px">
           <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">
@@ -109,7 +114,6 @@
         <div class="card" style="padding:18px">
           <h3 style="margin:0 0 12px">طلبات الشراء ومراجعة التحويلات</h3><div id="av-admin-orders">جاري التحميل...</div>
         </div>`;
-        host.appendChild(page);
       }
     }
     ensureAdminNav();
