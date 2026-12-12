@@ -286,9 +286,21 @@
     try {
       const base = await getGateway();
       if ($('av-gateway-url')) $('av-gateway-url').value = base;
+      const fetchAllOrders = async () => {
+        const pageSize = 1000, rows = [];
+        for (let offset = 0; ; offset += pageSize) {
+          const page = await supa().from('academy_video_orders')
+            .select('id,student_id,video_id,amount,status,payment_reference,order_code,created_at,video:academy_videos(title),student:students(name,enrollment_number)')
+            .order('created_at',{ascending:false}).range(offset, offset + pageSize - 1);
+          if (page.error) throw page.error;
+          rows.push(...(page.data || []));
+          if (!page.data || page.data.length < pageSize) break;
+        }
+        return {data:rows,error:null};
+      };
       const [videos, orders] = await Promise.all([
         supa().from('academy_videos').select('*').is('deleted_at',null).order('sort_order').order('created_at',{ascending:false}),
-        supa().from('academy_video_orders').select('id,student_id,video_id,amount,status,payment_reference,order_code,created_at,video:academy_videos(title),student:students(name,enrollment_number)').order('created_at',{ascending:false}).limit(100)
+        fetchAllOrders()
       ]);
       if (videos.error) throw videos.error;
       if (orders.error) throw orders.error;
@@ -320,6 +332,25 @@
       const count = status => allOrders.filter(o=>o.status===status).length;
       const statusLabel = s => ({pending_payment:'بانتظار مراجعة الدفع',paid:'تم الاعتماد',rejected:'مرفوض',cancelled:'ملغي',expired:'منتهي'})[s] || s;
       const statusColor = s => ({pending_payment:['#fff7ed','#9a3412'],paid:['#dcfce7','#166534'],rejected:['#fee2e2','#991b1b'],cancelled:['#f1f5f9','#475569'],expired:['#fef3c7','#92400e']})[s] || ['#f1f5f9','#475569'];
+      const grouped = new Map();
+      allOrders.forEach(o => {
+        const key = o.video_id || 'unknown';
+        if (!grouped.has(key)) grouped.set(key,{title:o.video?.title || 'ملخص / فيديو غير معروف',orders:[]});
+        grouped.get(key).orders.push(o);
+      });
+      const renderOrder = o => {
+        const colors=statusColor(o.status);
+        return `<article style="border:1px solid var(--border);border-radius:14px;padding:14px;margin:10px 0;background:var(--card-bg,#fff)">
+          <div style="display:flex;justify-content:space-between;gap:12px;align-items:flex-start;flex-wrap:wrap">
+            <div style="flex:1;min-width:200px"><div style="font-size:15px;font-weight:800">${esc(o.student?.name||o.student_id)}</div><div style="font-size:12px;color:var(--muted);margin-top:4px">رقم القيد: ${esc(o.student?.enrollment_number||'غير مسجل')}</div></div>
+            <div style="text-align:left"><div style="font-size:20px;font-weight:800;color:var(--navy)">${money(o.amount)}</div><span style="display:inline-block;margin-top:5px;padding:5px 10px;border-radius:20px;background:${colors[0]};color:${colors[1]};font-size:11px;font-weight:700">${statusLabel(o.status)}</span></div>
+          </div>
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:8px;background:var(--surface,#f8fafc);border-radius:10px;padding:10px;margin-top:10px;font-size:12px">
+            <div><span style="color:var(--muted)">كود الطلب</span><br><b>${esc(o.order_code)}</b></div><div><span style="color:var(--muted)">مرجع التحويل</span><br><b style="overflow-wrap:anywhere">${esc(o.payment_reference||'لم يرسل الطالب رقم العملية')}</b></div><div><span style="color:var(--muted)">تاريخ الطلب</span><br><b>${o.created_at?new Date(o.created_at).toLocaleString('ar-EG'):'—'}</b></div>
+          </div>
+          ${o.status==='pending_payment'?'<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><button class="btn btn-primary" onclick="academyVideoLibrary.reviewOrder(\''+o.id+'\',\'paid\')">✓ اعتماد الدفع ومنح المشاهدة</button><button class="btn btn-outline" style="color:#b91c1c" onclick="academyVideoLibrary.reviewOrder(\''+o.id+'\',\'rejected\')">رفض الطلب</button></div>':''}
+        </article>`;
+      };
       $('av-admin-orders').innerHTML = `
         <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:10px;margin:8px 0 18px">
           <div style="padding:15px;border-radius:14px;background:#eff6ff"><small style="color:#1d4ed8">إجمالي الطلبات</small><div style="font-size:25px;font-weight:800;color:#1e3a8a">${allOrders.length}</div></div>
@@ -327,19 +358,18 @@
           <div style="padding:15px;border-radius:14px;background:#dcfce7"><small style="color:#166534">تم اعتمادها</small><div style="font-size:25px;font-weight:800;color:#166534">${count('paid')}</div></div>
           <div style="padding:15px;border-radius:14px;background:#fef2f2"><small style="color:#991b1b">مرفوضة</small><div style="font-size:25px;font-weight:800;color:#991b1b">${count('rejected')}</div></div>
         </div>
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:12px"><b style="font-size:16px">سجل طلبات شراء الفيديوهات</b><span style="font-size:12px;color:var(--muted)">آخر ${allOrders.length} طلب (بحد أقصى 100)</span></div>
-        ${allOrders.length ? allOrders.map(o=>{
-          const colors=statusColor(o.status);
-          return `<article style="border:1px solid var(--border);border-radius:16px;padding:16px;margin:11px 0;background:var(--card-bg,#fff);box-shadow:0 4px 16px #0f172a0a">
-            <div style="display:flex;justify-content:space-between;gap:12px;align-items:flex-start;flex-wrap:wrap">
-              <div style="flex:1;min-width:200px"><div style="font-size:16px;font-weight:800">${esc(o.video?.title||'فيديو')}</div><div style="font-size:13px;color:var(--muted);margin-top:5px">${esc(o.student?.name||o.student_id)} · رقم القيد: ${esc(o.student?.enrollment_number||'غير مسجل')}</div></div>
-              <div style="text-align:left"><div style="font-size:21px;font-weight:800;color:var(--navy)">${money(o.amount)}</div><span style="display:inline-block;margin-top:5px;padding:5px 10px;border-radius:20px;background:${colors[0]};color:${colors[1]};font-size:11px;font-weight:700">${statusLabel(o.status)}</span></div>
-            </div>
-            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px;background:var(--surface,#f8fafc);border-radius:10px;padding:11px;margin-top:12px;font-size:12px">
-              <div><span style="color:var(--muted)">كود الطلب</span><br><b>${esc(o.order_code)}</b></div><div><span style="color:var(--muted)">مرجع التحويل</span><br><b style="overflow-wrap:anywhere">${esc(o.payment_reference||'لم يرسل الطالب رقم العملية')}</b></div><div><span style="color:var(--muted)">تاريخ الطلب</span><br><b>${o.created_at?new Date(o.created_at).toLocaleString('ar-EG'):'—'}</b></div>
-            </div>
-            ${o.status==='pending_payment'?'<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><button class="btn btn-primary" onclick="academyVideoLibrary.reviewOrder(\''+o.id+'\',\'paid\')">✓ اعتماد الدفع ومنح المشاهدة</button><button class="btn btn-outline" style="color:#b91c1c" onclick="academyVideoLibrary.reviewOrder(\''+o.id+'\',\'rejected\')">رفض الطلب</button></div>':''}
-          </article>`;
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:12px"><b style="font-size:16px">طلبات الشراء حسب كل ملخص</b><span style="font-size:12px;color:var(--muted)">عدد الملخصات: ${grouped.size} · إجمالي الطلبات: ${allOrders.length}</span></div>
+        ${grouped.size ? [...grouped.entries()].map(([id,g])=>{
+          const pending=g.orders.filter(o=>o.status==='pending_payment').length;
+          const paid=g.orders.filter(o=>o.status==='paid').length;
+          const rejected=g.orders.filter(o=>o.status==='rejected').length;
+          return `<details open style="border:1px solid var(--border);border-radius:16px;padding:14px;margin:12px 0;background:var(--card-bg,#fff);box-shadow:0 4px 16px #0f172a0a">
+            <summary style="cursor:pointer;display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap">
+              <span style="font-size:16px;font-weight:800">${esc(g.title)}</span>
+              <span style="display:flex;gap:6px;flex-wrap:wrap;font-size:11px"><b style="padding:5px 9px;border-radius:20px;background:#eff6ff;color:#1d4ed8">كل الطلبات: ${g.orders.length}</b><b style="padding:5px 9px;border-radius:20px;background:#fff7ed;color:#9a3412">معلقة: ${pending}</b><b style="padding:5px 9px;border-radius:20px;background:#dcfce7;color:#166534">معتمدة: ${paid}</b><b style="padding:5px 9px;border-radius:20px;background:#fef2f2;color:#991b1b">مرفوضة: ${rejected}</b></span>
+            </summary>
+            <div style="margin-top:12px">${g.orders.map(renderOrder).join('')}</div>
+          </details>`;
         }).join('') : '<div style="padding:25px;text-align:center;border:1px dashed var(--border);border-radius:14px;color:var(--muted)">لا توجد طلبات شراء حتى الآن.</div>'}`;
     } catch (e) {
       if ($('av-admin-videos')) $('av-admin-videos').textContent = 'تعذر تحميل البيانات: ' + (e?.message || '');
