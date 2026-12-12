@@ -234,6 +234,21 @@
     }
     await loadAdmin();
   }
+  async function saveVideoEdits(id) {
+    if (!isAdmin()) return toast('الإدارة فقط','error');
+    const val = key => String($('av-edit-'+key+'-'+id)?.value ?? '').trim();
+    const title=val('title'), category=val('category'), description=val('description');
+    const priceRaw=val('price'), daysRaw=val('days'), provider=val('provider'), wallet=val('wallet');
+    const price=Number(priceRaw), days=Number(daysRaw);
+    if (title.length<2 || title.length>180) return toast('العنوان يجب أن يكون من حرفين إلى 180 حرفًا','error');
+    if (!priceRaw || !Number.isFinite(price) || price<0) return toast('أدخل سعرًا صحيحًا','error');
+    if (!Number.isInteger(days) || days<1 || days>36500) return toast('مدة المشاهدة من يوم إلى 36500 يوم','error');
+    const {error}=await supa().from('academy_videos').update({title,category:category||null,description:description||null,price,validity_days:days,payment_provider:provider||null,payment_wallet_number:wallet||null,updated_at:new Date().toISOString()}).eq('id',id).is('deleted_at',null);
+    if(error) return toast('تعذر حفظ التعديلات: '+error.message,'error');
+    toast('تم تحديث بيانات الفيديو بنجاح');
+    await loadAdmin();
+  }
+
   async function saveVideoPrice(id) {
     if (!isAdmin()) return toast('الإدارة فقط', 'error');
     const input = $('av-price-' + id);
@@ -250,7 +265,8 @@
   }
 
   async function archiveVideo(id) {
-    if (!confirm('إخفاء الفيديو من المكتبة؟ لن يتم حذف الملف من R2.')) return;
+    if (!isAdmin()) return toast('الإدارة فقط','error');
+    if (!confirm('حذف الفيديو من المكتبة؟ سيختفي عن الطلاب، مع الاحتفاظ بسجل طلبات الشراء والصلاحيات السابقة. لن نحذف ملف R2 تلقائيًا.')) return;
     const {error} = await supa().from('academy_videos').update({is_published:false,deleted_at:new Date().toISOString(),updated_at:new Date().toISOString()}).eq('id',id);
     if (error) toast(error.message,'error'); else await loadAdmin();
   }
@@ -273,23 +289,54 @@
       if (videos.error) throw videos.error;
       if (orders.error) throw orders.error;
       $('av-admin-videos').innerHTML = videos.data?.length ? videos.data.map(v=>`
-        <div style="display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap;border-bottom:1px solid var(--border);padding:12px 0">
-          <div><b>${esc(v.title)}</b><div style="font-size:12px;color:var(--muted)">${esc(v.category||'بدون تصنيف')} · ${money(v.price)} · ${v.validity_days>=36500?'بدون انتهاء':esc(v.validity_days)+' يوم'}</div>
-          <div style="font-size:11px;color:var(--muted)">${v.is_published?'منشور':'مسودة'} · ${Number(v.size_bytes||0).toLocaleString('en-US')} بايت</div></div>
-          <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">
-            <input id="av-price-${v.id}" type="number" min="0" step="0.01" value="${Number(v.price||0)}" aria-label="سعر الفيديو بالجنيه" class="search-input" style="width:105px;max-width:105px;padding:7px" title="السعر بالجنيه">
-            <button class="btn btn-sm btn-outline" onclick="academyVideoLibrary.saveVideoPrice('${v.id}')">حفظ السعر</button>
-            <button class="btn btn-sm ${v.is_published?'btn-outline':'btn-primary'}" onclick="academyVideoLibrary.togglePublish('${v.id}',${!v.is_published})">${v.is_published?'إلغاء النشر':'نشر'}</button>
-            <button class="btn btn-sm btn-outline" onclick="academyVideoLibrary.archiveVideo('${v.id}')">إخفاء</button>
+        <article style="border:1px solid var(--border);border-radius:16px;padding:16px;margin:12px 0;background:var(--card-bg,#fff);box-shadow:0 4px 16px #0f172a0a">
+          <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap">
+            <div style="min-width:220px;flex:1"><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><b style="font-size:16px">${esc(v.title)}</b><span style="font-size:11px;padding:4px 9px;border-radius:20px;background:${v.is_published?'#dcfce7':'#f1f5f9'};color:${v.is_published?'#166534':'#475569'}">${v.is_published?'منشور للطلاب':'مسودة / غير منشور'}</span></div>
+              <div style="font-size:12px;color:var(--muted);margin-top:7px">${esc(v.category||'بدون تصنيف')} · ${money(v.price)} · ${v.validity_days>=36500?'بدون انتهاء':esc(v.validity_days)+' يوم'}</div><div style="font-size:11px;color:var(--muted);margin-top:4px">${Number(v.size_bytes||0).toLocaleString('en-US')} بايت</div></div>
+            <div style="display:flex;gap:7px;flex-wrap:wrap">
+              <button class="btn btn-sm ${v.is_published?'btn-outline':'btn-primary'}" onclick="academyVideoLibrary.togglePublish('${v.id}',${!v.is_published})">${v.is_published?'إلغاء النشر':'نشر الفيديو'}</button>
+              <button class="btn btn-sm btn-outline" onclick="document.getElementById('av-edit-${v.id}').hidden=!document.getElementById('av-edit-${v.id}').hidden">✏️ تعديل</button>
+              <button class="btn btn-sm btn-outline" style="color:#b91c1c;border-color:#fecaca" onclick="academyVideoLibrary.archiveVideo('${v.id}')">حذف</button>
+            </div>
           </div>
-        </div>`).join('') : '<p style="color:var(--muted)">لا توجد فيديوهات مضافة حتى الآن.</p>';
-      $('av-admin-orders').innerHTML = orders.data?.length ? orders.data.map(o=>`
-        <div style="border-bottom:1px solid var(--border);padding:12px 0">
-          <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap"><b>${esc(o.video?.title||'فيديو')}</b><b>${money(o.amount)}</b></div>
-          <div style="font-size:12px;color:var(--muted)">${esc(o.student?.name||o.student_id)} · قيد ${esc(o.student?.enrollment_number||o.student_id)} · كود ${esc(o.order_code)}</div>
-          <div style="font-size:12px;margin:5px 0">رقم التحويل: <b>${esc(o.payment_reference||'لم يرسل بعد')}</b> · الحالة: <b>${esc(o.status)}</b></div>
-          ${o.status==='pending_payment'?'<div style="display:flex;gap:7px;flex-wrap:wrap"><button class="btn btn-sm btn-primary" onclick="academyVideoLibrary.reviewOrder(\''+o.id+'\',\'paid\')">اعتماد ومنح المشاهدة</button><button class="btn btn-sm btn-outline" onclick="academyVideoLibrary.reviewOrder(\''+o.id+'\',\'rejected\')">رفض</button></div>':''}
-        </div>`).join('') : '<p style="color:var(--muted)">لا توجد طلبات شراء.</p>';
+          <div id="av-edit-${v.id}" hidden style="border-top:1px solid var(--border);margin-top:14px;padding-top:14px">
+            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px">
+              <label>عنوان الفيديو<input id="av-edit-title-${v.id}" class="search-input" maxlength="180" style="width:100%;max-width:none" value="${esc(v.title)}"></label>
+              <label>التصنيف<input id="av-edit-category-${v.id}" class="search-input" maxlength="100" style="width:100%;max-width:none" value="${esc(v.category||'')}"></label>
+              <label>السعر بالجنيه<input id="av-edit-price-${v.id}" type="number" min="0" step="0.01" class="search-input" style="width:100%;max-width:none" value="${Number(v.price||0)}"></label>
+              <label>مدة المشاهدة بالأيام<input id="av-edit-days-${v.id}" type="number" min="1" max="36500" class="search-input" style="width:100%;max-width:none" value="${Number(v.validity_days||30)}"></label>
+              <label>وسيلة التحويل<input id="av-edit-provider-${v.id}" class="search-input" maxlength="80" style="width:100%;max-width:none" value="${esc(v.payment_provider||'')}"></label>
+              <label>رقم المحفظة / التحويل<input id="av-edit-wallet-${v.id}" class="search-input" maxlength="80" style="width:100%;max-width:none" value="${esc(v.payment_wallet_number||'')}"></label>
+              <label style="grid-column:1/-1">الوصف<textarea id="av-edit-description-${v.id}" class="search-input" rows="2" maxlength="1000" style="width:100%;max-width:none">${esc(v.description||'')}</textarea></label>
+            </div>
+            <div style="display:flex;gap:8px;margin-top:12px"><button class="btn btn-primary" onclick="academyVideoLibrary.saveVideoEdits('${v.id}')">حفظ التعديلات</button><button class="btn btn-outline" onclick="document.getElementById('av-edit-${v.id}').hidden=true">إلغاء</button></div>
+          </div>
+        </article>`).join('') : '<p style="color:var(--muted)">لا توجد فيديوهات مضافة حتى الآن.</p>';
+      const allOrders = orders.data || [];
+      const count = status => allOrders.filter(o=>o.status===status).length;
+      const statusLabel = s => ({pending_payment:'بانتظار مراجعة الدفع',paid:'تم الاعتماد',rejected:'مرفوض',cancelled:'ملغي',expired:'منتهي'})[s] || s;
+      const statusColor = s => ({pending_payment:['#fff7ed','#9a3412'],paid:['#dcfce7','#166534'],rejected:['#fee2e2','#991b1b'],cancelled:['#f1f5f9','#475569'],expired:['#fef3c7','#92400e']})[s] || ['#f1f5f9','#475569'];
+      $('av-admin-orders').innerHTML = `
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:10px;margin:8px 0 18px">
+          <div style="padding:15px;border-radius:14px;background:#eff6ff"><small style="color:#1d4ed8">إجمالي الطلبات</small><div style="font-size:25px;font-weight:800;color:#1e3a8a">${allOrders.length}</div></div>
+          <div style="padding:15px;border-radius:14px;background:#fff7ed"><small style="color:#9a3412">بانتظار المراجعة</small><div style="font-size:25px;font-weight:800;color:#9a3412">${count('pending_payment')}</div></div>
+          <div style="padding:15px;border-radius:14px;background:#dcfce7"><small style="color:#166534">تم اعتمادها</small><div style="font-size:25px;font-weight:800;color:#166534">${count('paid')}</div></div>
+          <div style="padding:15px;border-radius:14px;background:#fef2f2"><small style="color:#991b1b">مرفوضة</small><div style="font-size:25px;font-weight:800;color:#991b1b">${count('rejected')}</div></div>
+        </div>
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:12px"><b style="font-size:16px">سجل طلبات شراء الفيديوهات</b><span style="font-size:12px;color:var(--muted)">آخر ${allOrders.length} طلب (بحد أقصى 100)</span></div>
+        ${allOrders.length ? allOrders.map(o=>{
+          const colors=statusColor(o.status);
+          return `<article style="border:1px solid var(--border);border-radius:16px;padding:16px;margin:11px 0;background:var(--card-bg,#fff);box-shadow:0 4px 16px #0f172a0a">
+            <div style="display:flex;justify-content:space-between;gap:12px;align-items:flex-start;flex-wrap:wrap">
+              <div style="flex:1;min-width:200px"><div style="font-size:16px;font-weight:800">${esc(o.video?.title||'فيديو')}</div><div style="font-size:13px;color:var(--muted);margin-top:5px">${esc(o.student?.name||o.student_id)} · رقم القيد: ${esc(o.student?.enrollment_number||'غير مسجل')}</div></div>
+              <div style="text-align:left"><div style="font-size:21px;font-weight:800;color:var(--navy)">${money(o.amount)}</div><span style="display:inline-block;margin-top:5px;padding:5px 10px;border-radius:20px;background:${colors[0]};color:${colors[1]};font-size:11px;font-weight:700">${statusLabel(o.status)}</span></div>
+            </div>
+            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px;background:var(--surface,#f8fafc);border-radius:10px;padding:11px;margin-top:12px;font-size:12px">
+              <div><span style="color:var(--muted)">كود الطلب</span><br><b>${esc(o.order_code)}</b></div><div><span style="color:var(--muted)">مرجع التحويل</span><br><b style="overflow-wrap:anywhere">${esc(o.payment_reference||'لم يرسل الطالب رقم العملية')}</b></div><div><span style="color:var(--muted)">تاريخ الطلب</span><br><b>${o.created_at?new Date(o.created_at).toLocaleString('ar-EG'):'—'}</b></div>
+            </div>
+            ${o.status==='pending_payment'?'<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><button class="btn btn-primary" onclick="academyVideoLibrary.reviewOrder(\''+o.id+'\',\'paid\')">✓ اعتماد الدفع ومنح المشاهدة</button><button class="btn btn-outline" style="color:#b91c1c" onclick="academyVideoLibrary.reviewOrder(\''+o.id+'\',\'rejected\')">رفض الطلب</button></div>':''}
+          </article>`;
+        }).join('') : '<div style="padding:25px;text-align:center;border:1px dashed var(--border);border-radius:14px;color:var(--muted)">لا توجد طلبات شراء حتى الآن.</div>'}`;
     } catch (e) {
       if ($('av-admin-videos')) $('av-admin-videos').textContent = 'تعذر تحميل البيانات: ' + (e?.message || '');
       if ($('av-admin-orders')) $('av-admin-orders').textContent = 'تعذر تحميل الطلبات.';
@@ -446,7 +493,7 @@
   }
 
   window.academyVideoLibrary = {
-    loadAdmin, saveGateway, uploadVideo, saveVideoPrice, togglePublish, archiveVideo, reviewOrder,
+    loadAdmin, saveGateway, uploadVideo, saveVideoPrice, saveVideoEdits, togglePublish, archiveVideo, reviewOrder,
     openStudentLibrary, openFromStudentPortal, buy, submitReference, watch
   };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded',install,{once:true});
