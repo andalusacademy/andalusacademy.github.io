@@ -853,7 +853,7 @@ input.invalid,select.invalid{border-color:var(--danger);background:#fef2f2;}
             <div class="nav-card c6" onclick="showPage('alumni')"><span class="nav-card-icon">💼</span><span>الخريجون وسوق العمل</span></div>
             <div class="nav-card c7" onclick="showPage('cashregister')"><span class="nav-card-icon">💵</span><span>الإيراد اليومي</span></div>
             <div class="nav-card c11 admin-only" onclick="showPage('exec')" style="display:none;"><span class="nav-card-icon">🧭</span><span>اللوحة التنفيذية</span></div>
-            <div class="nav-card c2" onclick="showPage('gallery')"><span class="nav-card-icon">📷</span><span>ألبوم الصور</span></div>
+            <div class="nav-card c2 admin-only" onclick="showPage('academy-videos')" style="background:linear-gradient(135deg,#0f766e,#0369a1);color:#fff;"><span class="nav-card-icon">🎬</span><span>مكتبة الفيديوهات التعليمية</span><small style="display:block;opacity:.9;margin-top:4px;">رفع الفيديوهات وإدارة الأسعار والصلاحيات</small></div>
             <div class="nav-card c12" onclick="showPage('qrcodes')"><span class="nav-card-icon">🔳</span><span>أكواد QR للطلاب</span></div>
             <div class="nav-card c9" onclick="showPage('competitions')"><span class="nav-card-icon">🏆</span><span>المسابقات</span></div>
             <div class="nav-card c5" onclick="showPage('honorwall')"><span class="nav-card-icon">🌟</span><span>حائط الشرف</span></div>
@@ -5379,7 +5379,7 @@ function updateTime() {
    ============================================================ */
 
 // الصفحات الإدارية المحمية دائمًا للمدير فقط، بصرف النظر عن أي تخصيص
-const ADMIN_ONLY_PAGES = new Set(['subjects', 'breakeven', 'court', 'dream', 'employees', 'logs', 'achievements', 'requests', 'competition-security', 'dismissed-students', 'study-summaries', 'backup-center']);
+const ADMIN_ONLY_PAGES = new Set(['subjects', 'breakeven', 'court', 'dream', 'employees', 'logs', 'achievements', 'requests', 'competition-security', 'dismissed-students', 'study-summaries', 'backup-center', 'academy-videos']);
 
 function showPage(page) {
   // ✅ فحص أمني: منع الموظف من فتح صفحة إدارية أو غير مسموح له بها، حتى لو استُدعيت الدالة مباشرة
@@ -5408,7 +5408,7 @@ function showPage(page) {
     attendance: 'الحضور والغياب', leads: 'الحجوزات والاستفسارات', payments: 'المدفوعات',
     finance: 'الشؤون المالية', expenses: 'المصروفات',
     reports: 'التقارير',
-    subjects: 'المواد الدراسية', employees: 'الموظفين', logs: 'سجل النشاط', profile: 'بروفايل الطالب', exams: 'الامتحانات الإلكترونية', 'exam-grades': 'درجات الامتحانات', breakeven: 'نقطة التعادل', court: 'محكمة الأداء', dream: 'النظام يحلم', campaigns: 'الحملات التسويقية', achievements: 'إنجازات وترتيب المتدربين', requests: 'الشكاوى والطلبات', 'competition-security': 'أمان المسابقات والتحقق والهوية', 'dismissed-students': 'الطلاب المفصولون', 'study-summaries': 'مكتبة ملخصات الامتحانات'
+    subjects: 'المواد الدراسية', employees: 'الموظفين', logs: 'سجل النشاط', profile: 'بروفايل الطالب', exams: 'الامتحانات الإلكترونية', 'exam-grades': 'درجات الامتحانات', breakeven: 'نقطة التعادل', court: 'محكمة الأداء', dream: 'النظام يحلم', campaigns: 'الحملات التسويقية', achievements: 'إنجازات وترتيب المتدربين', requests: 'الشكاوى والطلبات', 'competition-security': 'أمان المسابقات والتحقق والهوية', 'dismissed-students': 'الطلاب المفصولون', 'study-summaries': 'مكتبة ملخصات الامتحانات', 'academy-videos': 'مكتبة الفيديوهات التعليمية'
   };
   document.getElementById('page-title').textContent = titles[page] || '';
   if (page === 'leads') { loadLeads(); loadCampaigns(); }
@@ -14456,7 +14456,7 @@ function renderStudentPortalMenu() {
       <button class="btn student-portal-tile" onclick="loadPortalNotifications('student')" aria-label="الإشعارات والتنبيهات"><span class="tile-icon">🔔</span><span class="tile-label">الإشعارات والتنبيهات</span><span class="tile-hint">آخر أخبار المركز</span></button>
       <button class="btn student-portal-tile" onclick="goToPortalWeeklyQuiz()" aria-label="المسابقة الأسبوعية"><span class="tile-icon">🏆</span><span class="tile-label">المسابقة الأسبوعية</span><span class="tile-hint">شارك واجمع النقاط</span></button>
       <button class="btn student-portal-tile" onclick="openStudentRequestForm()" aria-label="الشكاوى والطلبات"><span class="tile-icon">🎫</span><span class="tile-label">الشكاوى والطلبات</span><span class="tile-hint">تابع طلباتك ورد الإدارة</span></button>
-      <button type="button" class="btn student-portal-tile" data-academy-video-student-tile="1" onclick="event.preventDefault();event.stopPropagation();if(window.academyVideoLibrary?.openFromStudentPortal){window.academyVideoLibrary.openFromStudentPortal()}else{alert('مكتبة الفيديوهات لم تكتمل عملية تحميلها. حدّث الصفحة وحاول مرة أخرى.')}" aria-label="مكتبة الفيديوهات التعليمية"><span class="tile-icon">🎬</span><span class="tile-label">مكتبة الفيديوهات التعليمية</span><span class="tile-hint">شاهد المحاضرات والدروس</span></button>
+      
     </div>
     <div id="student-portal-requests" style="margin-top:14px;"></div>
     <div id="student-portal-achievements" style="margin-top:14px;"></div>
