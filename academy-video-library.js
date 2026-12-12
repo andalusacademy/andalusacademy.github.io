@@ -296,6 +296,15 @@
     }
   }
 
+  function openFromStudentPortal() {
+    if (isAdmin()) {
+      if (typeof window.showPage === 'function') window.showPage(PAGE);
+      else toast('تعذر فتح صفحة إدارة مكتبة الفيديوهات. حدّث الصفحة وحاول مرة أخرى.','error');
+      return;
+    }
+    return openStudentLibrary();
+  }
+
   async function openStudentLibrary() {
     const box = getContent();
     if (!box) {
@@ -478,7 +487,7 @@
 
   window.academyVideoLibrary = {
     loadAdmin, saveGateway, uploadVideo, saveVideoPrice, togglePublish, archiveVideo, reviewOrder,
-    openStudentLibrary, buy, submitReference, watch
+    openStudentLibrary, openFromStudentPortal, buy, submitReference, watch
   };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded',install,{once:true});
   else install();
