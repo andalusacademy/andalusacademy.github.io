@@ -363,12 +363,12 @@
           const pending=g.orders.filter(o=>o.status==='pending_payment').length;
           const paid=g.orders.filter(o=>o.status==='paid').length;
           const rejected=g.orders.filter(o=>o.status==='rejected').length;
-          return `<details open style="border:1px solid var(--border);border-radius:16px;padding:14px;margin:12px 0;background:var(--card-bg,#fff);box-shadow:0 4px 16px #0f172a0a">
-            <summary style="cursor:pointer;display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap">
-              <span style="font-size:16px;font-weight:800">${esc(g.title)}</span>
-              <span style="display:flex;gap:6px;flex-wrap:wrap;font-size:11px"><b style="padding:5px 9px;border-radius:20px;background:#eff6ff;color:#1d4ed8">كل الطلبات: ${g.orders.length}</b><b style="padding:5px 9px;border-radius:20px;background:#fff7ed;color:#9a3412">معلقة: ${pending}</b><b style="padding:5px 9px;border-radius:20px;background:#dcfce7;color:#166534">معتمدة: ${paid}</b><b style="padding:5px 9px;border-radius:20px;background:#fef2f2;color:#991b1b">مرفوضة: ${rejected}</b></span>
+          return `<details style="border:1px solid var(--border);border-radius:18px;padding:0;margin:12px 0;background:var(--card-bg,#fff);box-shadow:0 5px 18px #0f172a0d;overflow:hidden">
+            <summary style="cursor:pointer;list-style:none;padding:18px;display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap;background:var(--surface,#f8fafc)">
+              <span style="display:flex;align-items:center;gap:10px;font-size:16px;font-weight:800"><span style="width:42px;height:42px;border-radius:12px;background:#e0e7ff;color:#3730a3;display:inline-flex;align-items:center;justify-content:center;font-size:20px">📚</span><span>${esc(g.title)}<small style="display:block;font-size:11px;font-weight:500;color:var(--muted);margin-top:4px">اضغط لعرض عمليات الشراء الخاصة بهذا الملخص</small></span></span>
+              <span style="display:flex;gap:6px;flex-wrap:wrap;font-size:11px"><b style="padding:6px 9px;border-radius:20px;background:#eff6ff;color:#1d4ed8">الطلبات: ${g.orders.length}</b><b style="padding:6px 9px;border-radius:20px;background:#fff7ed;color:#9a3412">معلقة: ${pending}</b><b style="padding:6px 9px;border-radius:20px;background:#dcfce7;color:#166534">معتمدة: ${paid}</b><b style="padding:6px 9px;border-radius:20px;background:#fef2f2;color:#991b1b">مرفوضة: ${rejected}</b></span>
             </summary>
-            <div style="margin-top:12px">${g.orders.map(renderOrder).join('')}</div>
+            <div style="padding:14px;border-top:1px solid var(--border)">${g.orders.map(renderOrder).join('')}</div>
           </details>`;
         }).join('') : '<div style="padding:25px;text-align:center;border:1px dashed var(--border);border-radius:14px;color:var(--muted)">لا توجد طلبات شراء حتى الآن.</div>'}`;
     } catch (e) {
