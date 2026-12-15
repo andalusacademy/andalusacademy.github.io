@@ -12914,8 +12914,7 @@ function refreshExamGradesSubjectOptions() {
     const source=mode==='paper'?'paper':'electronic';
     if(g.grade_1_source===source||g.grade_2_source===source)ids.add(String(g.subject_id));
   });
-  const internal=(allSubjects||[]).find(x=>String(x.name||'').includes('الباطنه')||String(x.name||'').includes('الباطنة'));
-  if(mode==='paper'&&internal)ids.add(String(internal.id));
+  if(mode==='paper') (allSubjects||[]).forEach(x=>{if(String(x.name||'').trim())ids.add(String(x.id));});
   const options=(allSubjects||[]).filter(x=>String(x.name||'').trim()&&ids.has(String(x.id))).sort((a,b)=>String(a.name).localeCompare(String(b.name),'ar'));
   sel.innerHTML='<option value="">اختر المادة</option>'+options.map(x=>'<option value="'+escapeHtml(x.id)+'">'+escapeHtml(x.name)+'</option>').join('');
   if(options.some(x=>String(x.id)===old))sel.value=old;else if(options.length)sel.value=String(options[0].id);
@@ -12964,7 +12963,7 @@ function renderPaperExamGradesOverview() {
   set('eg-paper-total',total);set('eg-paper-pass',passed);set('eg-paper-fail',failed);set('eg-paper-absent',absent);
   const subject=(allSubjects||[]).find(x=>String(x.id)===String(document.getElementById('eg-filter-subject')?.value||''));
   const title=document.getElementById('eg-title');if(title)title.textContent=subject?'الرصد الورقي — '+subject.name+' — '+(examGradesRound===1?'الدور الأول':'الدور الثاني'):'الرصد الورقي';
-  const note=document.getElementById('eg-round-note');if(note)note.textContent='امتحان ورقي مستقل بتاريخ 9 / 12 / 2026 — النجاح من 50 درجة — الغياب يُسجل صفرًا.';
+  const note=document.getElementById('eg-round-note');if(note){const d=(paperExamGradesData||[]).find(x=>x.exam_date)?.exam_date;note.textContent='امتحان ورقي مستقل'+(d?' بتاريخ '+new Date(d+'T00:00:00').toLocaleDateString('ar-EG'):'')+' — النجاح من 50 درجة — الدرجة صفر لا تعني الغياب.';}
   const html=rows.map(({r,s},i)=>'<tr><td>'+(i+1)+'</td><td><strong>'+escapeHtml(s.enrollment_number??s.registration_number??s.id)+'</strong></td><td style="text-align:right;"><strong>'+escapeHtml(s.name||'')+'</strong></td><td><input class="paper-grade-input" data-student="'+escapeHtml(s.id)+'" type="number" min="0" max="100" step="0.5" value="'+Number(r.grade||0)+'" '+(r.is_absent?'disabled':'')+' style="width:95px;padding:8px;border:1px solid var(--border);border-radius:8px;text-align:center;font-weight:800;"></td><td><label style="display:inline-flex;gap:6px;align-items:center;"><input class="paper-absent-input" data-student="'+escapeHtml(s.id)+'" type="checkbox" '+(r.is_absent?'checked':'')+' onchange="togglePaperAbsent(this)"> غياب</label></td><td>'+(r.is_absent?'<span class="badge badge-danger">راسب (غياب)</span>':Number(r.grade)>=50?'<span class="badge badge-success">ناجح</span>':'<span class="badge badge-danger">راسب</span>')+'</td></tr>').join('');
   table.innerHTML='<thead><tr><th>#</th><th>رقم الطالب</th><th>اسم الطالب</th><th>الدرجة / 100</th><th>الحضور</th><th>النتيجة</th></tr></thead><tbody>'+(html||'<tr><td colspan="6" style="padding:24px;text-align:center;">لا توجد درجات ورقية مسجلة لهذه المادة والدور.</td></tr>')+'</tbody>';
   const save=document.querySelector('button[onclick="saveExamGradesByMode()"]');if(save)save.style.display='inline-flex';
@@ -12984,7 +12983,7 @@ async function savePaperExamGradesOverview() {
     const grade=absent?0:(raw===''?NaN:Number(raw));
     if(!studentId||!Number.isFinite(grade)||grade<0||grade>100){input.style.borderColor='#dc2626';invalid++;return;}
     const old=(paperExamGradesData||[]).find(x=>String(x.student_id)===studentId)||{};
-    rows.push({student_id:studentId,subject_id:subjectId,exam_round:examGradesRound,grade,is_absent:absent,exam_date:'2026-12-09',max_grade:100,min_pass:50,sort_order:Number(old.sort_order||0)});
+    rows.push({student_id:studentId,subject_id:subjectId,exam_round:examGradesRound,grade,is_absent:absent,exam_date:old.exam_date||'2026-12-09',max_grade:Number(old.max_grade||100),min_pass:Number(old.min_pass||50),sort_order:Number(old.sort_order||0)});
     expected.push({student_id:studentId,grade,is_absent:absent});
   });
   if(invalid){showToast('راجع الدرجات المحددة بالأحمر؛ الدرجة من صفر إلى 100.','error');return;}
@@ -12995,7 +12994,7 @@ async function savePaperExamGradesOverview() {
     await loadPaperExamGrades();
     const map=new Map((paperExamGradesData||[]).map(x=>[String(x.student_id),x]));
     if(expected.some(x=>{const y=map.get(x.student_id);return !y||Number(y.grade)!==x.grade||Boolean(y.is_absent)!==x.is_absent;}))throw new Error('لم يتم تأكيد كل درجات الرصد الورقي بعد إعادة القراءة');
-    try{await logActivity('edit','حفظ درجات الامتحان الورقي — الباطنة والطوارئ');}catch(e){console.warn(e);}
+    try{await logActivity('edit','حفظ درجات الامتحان الورقي — '+((allSubjects||[]).find(x=>String(x.id)===String(subjectId))?.name||'المادة المختارة'));}catch(e){console.warn(e);}
     showToast('تم حفظ '+rows.length+' درجة ورقية والتحقق منها بنجاح');
     renderExamGradesOverview();
   }catch(e){console.error(e);showToast('تعذر تأكيد حفظ الرصد الورقي: '+e.message,'error');}
@@ -13004,7 +13003,7 @@ async function savePaperExamGradesOverview() {
 function saveExamGradesByMode() {
   if(getExamGradesMode()==='paper') {
     const subject=(allSubjects||[]).find(x=>String(x.id)===String(document.getElementById('eg-filter-subject')?.value||''));
-    if(subject&&(String(subject.name||'').includes('الباطنه')||String(subject.name||'').includes('الباطنة'))) return savePaperExamGradesOverview();
+    if(subject&&((paperExamGradesData||[]).length>0||String(subject.name||'').includes('الباطنه')||String(subject.name||'').includes('الباطنة')||String(subject.name||'').includes('مصطلحات طبيه')||String(subject.name||'').includes('مصطلحات طبية'))) return savePaperExamGradesOverview();
     return saveExamGradesOverview();
   }
   showToast('درجات الإلكتروني للعرض فقط، ولم يتم تغييرها.','info');
@@ -13064,7 +13063,7 @@ async function loadExamGradesOverview() {
 function renderExamGradesOverview() {
   const mode=getExamGradesMode();
   const selectedSubject=(allSubjects||[]).find(x=>String(x.id)===String(document.getElementById('eg-filter-subject')?.value||''));
-  const isSpecialPaper=mode==='paper'&&selectedSubject&&(String(selectedSubject.name||'').includes('الباطنه')||String(selectedSubject.name||'').includes('الباطنة'));
+  const isSpecialPaper=mode==='paper'&&selectedSubject&&((paperExamGradesData||[]).length>0||String(selectedSubject.name||'').includes('الباطنه')||String(selectedSubject.name||'').includes('الباطنة')||String(selectedSubject.name||'').includes('مصطلحات طبيه')||String(selectedSubject.name||'').includes('مصطلحات طبية'));
   if(isSpecialPaper) {
     renderPaperExamGradesOverview();
     return;
