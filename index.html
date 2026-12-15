@@ -12917,7 +12917,7 @@ function refreshExamGradesSubjectOptions() {
   if(mode==='paper') (allSubjects||[]).forEach(x=>{if(String(x.name||'').trim())ids.add(String(x.id));});
   const options=(allSubjects||[]).filter(x=>String(x.name||'').trim()&&ids.has(String(x.id))).sort((a,b)=>String(a.name).localeCompare(String(b.name),'ar'));
   sel.innerHTML='<option value="">اختر المادة</option>'+options.map(x=>'<option value="'+escapeHtml(x.id)+'">'+escapeHtml(x.name)+'</option>').join('');
-  if(options.some(x=>String(x.id)===old))sel.value=old;else if(options.length)sel.value=String(options[0].id);
+  if(options.some(x=>String(x.id)===old))sel.value=old;else if(options.length){const preferred=mode==='paper'?options.find(x=>String(x.name||'').includes('مصطلحات طبيه')||String(x.name||'').includes('مصطلحات طبية')):null;sel.value=String((preferred||options[0]).id);}
 }
 async function setExamGradesMode(mode) {
   const sel=document.getElementById('eg-mode');
