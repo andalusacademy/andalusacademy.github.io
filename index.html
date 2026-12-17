@@ -1387,65 +1387,101 @@ input.invalid,select.invalid{border-color:var(--danger);background:#fef2f2;}
           </div>
         </div>
 
-        <!-- SMART EXAM GRADES -->
-        <div id="page-exam-grades" class="page">
-          <div class="card" style="padding:18px;margin-bottom:14px;background:linear-gradient(135deg,#152238,#263f70);color:#fff;">
-            <div style="display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap;">
-              <div><h2 style="font-size:20px;font-weight:900;">🎯 نظام رصد الدرجات الذكي</h2><p style="font-size:12px;opacity:.82;margin-top:5px;">كشف مستقل لكل مادة ومجموعة — الدرجة النهائية فقط</p></div>
-              <div class="eg-electronic-actions" style="display:flex;gap:8px;flex-wrap:wrap;">
-                <button class="btn btn-gold btn-sm" onclick="exportSelectedSubjectGrades()">⬇ تصدير كشف المادة</button>
-                <span style="font-size:11px;color:#dbeafe;">الإلكتروني للعرض والتصدير فقط</span>
-              </div>
-            </div>
+        <!-- SMART EXAM GRADES — Shahadaty results dashboard -->
+        <div id="page-exam-grades" class="page eg-results-page" dir="rtl">
+          <style>
+            .eg-results-page{color:#102b50}
+            .eg-results-page .eg-brand{position:relative;overflow:hidden;display:flex;align-items:center;justify-content:space-between;gap:18px;min-height:126px;padding:18px 28px;border-radius:0 0 22px 22px;background:radial-gradient(circle at 80% 5%,#315c91 0,transparent 32%),linear-gradient(110deg,#061b3d,#0d3567 62%,#071d40);color:#fff;border-bottom:5px solid #d8b35c;box-shadow:0 5px 16px #102b5030}
+            .eg-results-page .eg-brand:after{content:"";position:absolute;inset:auto -5% -50px -5%;height:58px;border-top:2px solid #e8c66e;transform:rotate(-2deg);pointer-events:none}
+            .eg-brand-logo{font-size:clamp(24px,3vw,42px);font-weight:1000;color:#f7df9d;text-shadow:0 2px 5px #0008;white-space:nowrap}
+            .eg-brand-tag{font-size:15px;font-weight:800;text-align:center;color:#fff;line-height:1.8}
+            .eg-brand-pill{border:1px solid #e8cf88;border-radius:50px;padding:12px 24px;background:#071d3bd9;font-size:20px;font-weight:900;white-space:nowrap}
+            .eg-results-page .eg-summary{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;margin:16px 0}
+            .eg-results-page .eg-summary-card{min-height:108px;border-radius:16px;padding:13px 15px;color:#fff;display:flex;align-items:center;justify-content:space-between;gap:8px;box-shadow:0 5px 12px #0d254433;border:1px solid #ffffff55}
+            .eg-results-page .eg-summary-card strong{font-size:clamp(24px,2.2vw,36px);display:block;line-height:1.2}
+            .eg-results-page .eg-summary-card span{font-weight:800;font-size:13px}
+            .eg-results-page .eg-summary-card i{font-style:normal;font-size:34px;opacity:.9}
+            .eg-results-page .eg-summary-total{background:linear-gradient(135deg,#5147a5,#182b72)}
+            .eg-results-page .eg-summary-pass{background:linear-gradient(135deg,#20b77d,#08745d)}
+            .eg-results-page .eg-summary-fail{background:linear-gradient(135deg,#f05272,#a71f48)}
+            .eg-results-page .eg-summary-transfer{background:linear-gradient(135deg,#f2b52e,#9a5d08)}
+            .eg-results-page .eg-summary-absent{background:linear-gradient(135deg,#2789df,#07509a)}
+            .eg-results-page .eg-mode-switch{display:grid;grid-template-columns:1fr 1fr;overflow:hidden;border-radius:14px;margin-bottom:12px;border:1px solid #c6d3e5;box-shadow:0 3px 10px #17365a20}
+            .eg-results-page .eg-mode-switch button{border:0;padding:14px;font-weight:900;font-size:16px;background:linear-gradient(135deg,#f8dc94,#f3c65d);color:#102b50}
+            .eg-results-page .eg-mode-switch button.active{background:linear-gradient(135deg,#46698e,#17385f);color:#fff}
+            .eg-results-page .eg-titlebar{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;padding:18px 24px;margin:10px 0 14px;border-radius:16px;background:linear-gradient(115deg,#082957,#0c3a70);color:#fff;position:relative;overflow:hidden;border:1px solid #d9b45e}
+            .eg-results-page .eg-titlebar h2{font-size:clamp(20px,2vw,29px);font-weight:1000}
+            .eg-results-page .eg-title-meta{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:9px}
+            .eg-results-page .eg-title-meta span{border-radius:20px;padding:6px 14px;background:#164d8d;color:#fff;font-weight:800;font-size:12px}
+            .eg-results-page .eg-filterbar{display:grid;grid-template-columns:1.2fr 1fr 1fr 1.2fr auto;gap:10px;align-items:end;padding:13px;border:1px solid #d5deea;border-radius:15px;background:#f8fbff;box-shadow:0 3px 12px #18395d18;margin-bottom:14px}
+            .eg-results-page .eg-filterbar label{font-weight:900;color:#233f65;font-size:12px}
+            .eg-results-page .eg-filterbar .search-input{background:#fff;border:1px solid #cbd7e6;border-radius:10px;min-height:48px;font-weight:800}
+            .eg-results-page .eg-table-card{border:1px solid #cbd7e6;border-radius:16px;overflow:hidden;background:#fff;box-shadow:0 4px 14px #18395d17}
+            .eg-results-page .eg-table-card .card-header{padding:14px 18px;background:#f6f9fd}
+            .eg-results-page #exam-grades-overview-grid{width:100%;border-collapse:separate;border-spacing:0;min-width:780px}
+            .eg-results-page #exam-grades-overview-grid thead th{background:#103766;color:#fff;font-size:14px;font-weight:900;padding:13px 10px;border-left:1px solid #ffffff33;white-space:nowrap}
+            .eg-results-page #exam-grades-overview-grid tbody td{padding:10px 9px;border-bottom:1px solid #e3eaf3;text-align:center;color:#17375e;font-weight:700}
+            .eg-results-page #exam-grades-overview-grid tbody tr:nth-child(even){background:#f1f5fb}
+            .eg-results-page #exam-grades-overview-grid tbody tr:hover{background:#e8f1fc}
+            .eg-results-page .eg-status-pill{display:inline-block;min-width:92px;padding:6px 14px;border-radius:22px;font-weight:900}
+            .eg-results-page .eg-status-pass{background:#c9f4dc;color:#08633d}
+            .eg-results-page .eg-status-fail{background:#fbd7df;color:#9c183b}
+            .eg-results-page .eg-status-pending{background:#ffedbd;color:#81520a}
+            .eg-results-page .eg-actions{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:14px 0}
+            .eg-results-page .eg-actions .btn{min-height:48px;padding:10px 20px;border-radius:12px;font-weight:900}
+            .eg-results-page .eg-note{background:#eaf1ff;color:#123a70;border:1px solid #c9d8f4;border-radius:12px;padding:13px 16px;font-size:12px;font-weight:800}
+            .eg-results-page .eg-hidden-legacy{display:none!important}
+            @media(max-width:900px){.eg-results-page .eg-summary{grid-template-columns:repeat(2,minmax(0,1fr))}.eg-results-page .eg-summary-card:first-child{grid-column:span 2}.eg-results-page .eg-filterbar{grid-template-columns:1fr 1fr}.eg-brand-tag{display:none}}
+            @media(max-width:560px){.eg-results-page .eg-brand{padding:14px;min-height:90px}.eg-brand-pill{font-size:14px;padding:9px 12px}.eg-results-page .eg-summary{gap:7px}.eg-results-page .eg-summary-card{min-height:84px;padding:9px}.eg-results-page .eg-summary-card i{font-size:24px}.eg-results-page .eg-summary-card span{font-size:11px}.eg-results-page .eg-filterbar{grid-template-columns:1fr}.eg-results-page .eg-mode-switch button{font-size:13px;padding:12px}}
+          </style>
+          <div class="eg-brand">
+            <div><div class="eg-brand-logo">🎓 شهادتي <small style="display:block;font-size:13px;letter-spacing:2px;color:#fff">Shahadaty</small></div></div>
+            <div class="eg-brand-tag">نصنع المعرفة... نبني الحاضر... ونوثق المستقبل<br><span style="color:#f4ca65;font-size:23px;letter-spacing:8px">★ ★ ★</span></div>
+            <div class="eg-brand-pill">🛡️ إدارة النتائج <small style="display:block;font-size:11px;text-align:center">نظام إدارة الامتحانات والدرجات</small></div>
           </div>
-          <div class="card" style="padding:14px;margin-bottom:14px;display:flex;align-items:center;gap:14px;flex-wrap:wrap;">
-            <strong>نوع الرصد:</strong>
-            <select id="eg-mode" class="search-input" style="max-width:240px;font-weight:800;" onchange="setExamGradesMode(this.value)">
-              <option value="electronic">إلكتروني — الدرجات الحالية</option>
-              <option value="paper">ورقي — رصد الامتحان الورقي</option>
-            </select>
-            <span style="font-size:12px;color:var(--muted);">الورقي والإلكتروني محفوظان كلٌّ في سجل مستقل.</span>
+          <div class="eg-summary">
+            <div class="eg-summary-card eg-summary-total"><i>👥</i><div><strong id="eg-summary-total">0</strong><span>إجمالي الطلاب</span></div></div>
+            <div class="eg-summary-card eg-summary-pass"><i>✔</i><div><strong id="eg-summary-pass">0</strong><span>ناجحون</span></div></div>
+            <div class="eg-summary-card eg-summary-fail"><i>✖</i><div><strong id="eg-summary-fail">0</strong><span>راسبون</span></div></div>
+            <div class="eg-summary-card eg-summary-transfer"><i>⟳</i><div><strong id="eg-summary-transfer">0</strong><span>محتاجون للدور الثاني</span></div></div>
+            <div class="eg-summary-card eg-summary-absent"><i>♟</i><div><strong id="eg-summary-absent">0</strong><span>غائبون</span></div></div>
           </div>
-          <div class="card" style="padding:16px;margin-bottom:14px;">
-            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:12px;">
-              <div><label class="form-label">الفرع</label><select id="eg-filter-branch" class="search-input" onchange="renderExamGradesOverview()"><option value="">كل الفروع</option><option value="كفر الدوار">كفر الدوار</option><option value="فرع اسكندرية">فرع اسكندرية</option></select></div>
-              <div><label class="form-label">المجموعة / النظام</label><select id="eg-filter-program" class="search-input" onchange="renderExamGradesOverview()"><option value="">كل المجموعات</option></select></div>
-              <div><label class="form-label">المادة</label><select id="eg-filter-subject" class="search-input" onchange="handleExamGradesSubjectChange()"><option value="">اختر المادة</option></select></div>
-              <div><label class="form-label">الدور</label><select id="eg-filter-round" class="search-input" onchange="setExamGradesRound(this.value)"><option value="1">الدور الأول</option><option value="2">الدور الثاني</option></select></div>
-              <div><label class="form-label">بحث بالاسم أو رقم القيد</label><input id="eg-search-student" class="search-input" placeholder="اكتب اسم الطالب أو رقم القيد..." oninput="renderExamGradesOverview()"></div>
-            </div>
+          <div class="eg-mode-switch">
+            <button id="eg-mode-electronic" type="button" onclick="setExamGradesMode('electronic')">▣ الامتحانات الإلكترونية</button>
+            <button id="eg-mode-paper" type="button" class="active" onclick="setExamGradesMode('paper')">▤ الامتحانات الورقية</button>
           </div>
-          <div class="card" style="padding:10px;margin-bottom:12px;display:flex;gap:8px;flex-wrap:wrap;"><button id="eg-tab-grades" class="btn btn-gold btn-sm" onclick="setExamGradesView('grades')">رصد الدرجات</button><button id="eg-tab-transfer" class="btn btn-outline btn-sm" onclick="setExamGradesView('transfer')">سجل ترحيل الدور الثاني</button></div>
+          <select id="eg-mode" class="eg-hidden-legacy" onchange="setExamGradesMode(this.value)"><option value="electronic">إلكتروني</option><option value="paper" selected>ورقي</option></select>
+          <div class="eg-titlebar">
+            <div><h2 id="eg-title">كشف نتائج المادة</h2><div class="eg-title-meta"><span id="eg-type-chip">ورقي</span><span id="eg-round-chip">الدور الأول</span><span>النتائج المعتمدة</span></div></div>
+            <div style="border:1px solid #8ba8ca;border-radius:12px;padding:10px 18px;text-align:center;font-weight:900">📅 تاريخ الامتحان<br><strong id="eg-exam-date">—</strong></div>
+          </div>
+          <div class="eg-filterbar">
+            <div><label>المادة</label><select id="eg-filter-subject" class="search-input" onchange="handleExamGradesSubjectChange()"><option value="">كل المواد</option></select></div>
+            <div><label>الدور</label><select id="eg-filter-round" class="search-input" onchange="setExamGradesRound(this.value)"><option value="1">الدور الأول</option><option value="2">الدور الثاني</option></select></div>
+            <div><label>الحالة</label><select id="eg-filter-status" class="search-input" onchange="renderExamGradesOverview()"><option value="">كل الحالات</option><option value="pass">ناجح</option><option value="fail">راسب</option><option value="pending">في انتظار النتيجة</option></select></div>
+            <div><label>ابحث بالاسم أو رقم القيد</label><input id="eg-search-student" class="search-input" placeholder="ابحث بالاسم أو رقم القيد..." oninput="renderExamGradesOverview()"></div>
+            <button class="btn btn-primary" onclick="renderExamGradesOverview()">بحث 🔎</button>
+            <div class="eg-hidden-legacy"><label>الفرع</label><select id="eg-filter-branch" class="search-input" onchange="renderExamGradesOverview()"><option value="">كل الفروع</option><option value="كفر الدوار">كفر الدوار</option><option value="فرع اسكندرية">فرع اسكندرية</option></select></div>
+            <div class="eg-hidden-legacy"><label>المجموعة</label><select id="eg-filter-program" class="search-input" onchange="renderExamGradesOverview()"><option value="">كل المجموعات</option></select></div>
+          </div>
           <div id="eg-grades-panel">
-          <div id="eg-electronic-stats" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-bottom:14px;">
-            <div class="card" style="padding:13px;text-align:center;"><div id="eg-stat-total" style="font-size:25px;font-weight:900;color:var(--navy);">0</div><small>إجمالي الطلاب</small></div>
-            <div class="card" style="padding:13px;text-align:center;"><div id="eg-stat-done" style="font-size:25px;font-weight:900;color:#16a34a;">0</div><small>تم رصدهم</small></div>
-            <div class="card" style="padding:13px;text-align:center;"><div id="eg-stat-pending" style="font-size:25px;font-weight:900;color:#d97706;">0</div><small>لم تُرصد درجاتهم</small></div>
-            <div class="card" style="padding:13px;text-align:center;"><div id="eg-stat-max" style="font-size:18px;font-weight:900;color:var(--navy);">—</div><small>الدرجة النهائية من</small></div>
-          </div>
-          <div id="eg-paper-stats" style="display:none;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-bottom:14px;">
-            <div class="card" style="padding:13px;text-align:center;"><div id="eg-paper-total" style="font-size:25px;font-weight:900;color:var(--navy);">0</div><small>إجمالي الطلاب</small></div>
-            <div class="card" style="padding:13px;text-align:center;"><div id="eg-paper-pass" style="font-size:25px;font-weight:900;color:#16a34a;">0</div><small>ناجح</small></div>
-            <div class="card" style="padding:13px;text-align:center;"><div id="eg-paper-fail" style="font-size:25px;font-weight:900;color:#dc2626;">0</div><small>راسب بالدرجات</small></div>
-            <div class="card" style="padding:13px;text-align:center;"><div id="eg-paper-absent" style="font-size:25px;font-weight:900;color:#d97706;">0</div><small>راسب بالغياب</small></div>
-          </div>
-          <div class="card">
-            <div class="card-header" style="gap:10px;flex-wrap:wrap;">
-              <div><h3 id="eg-title">كشف درجات المادة</h3><div id="eg-round-note" style="font-size:11px;color:var(--muted);margin-top:4px;">اختر الفرع والمجموعة والمادة لعرض كشف الرصد.</div></div>
-              <div style="display:flex;gap:8px;flex-wrap:wrap;"><button class="btn btn-outline btn-sm" onclick="loadExamGradesOverview()">↻ تحديث</button><button class="btn btn-gold btn-sm no-print" onclick="saveExamGradesByMode()">💾 حفظ الدرجات</button></div>
+            <div id="eg-electronic-stats" class="eg-hidden-legacy"></div><div id="eg-paper-stats" class="eg-hidden-legacy"></div>
+            <div class="eg-table-card">
+              <div class="card-header" style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
+                <div><h3 style="font-weight:1000">كشف نتائج الطلاب</h3><div id="eg-round-note" style="font-size:11px;color:#61738b;margin-top:4px">اختر المادة لعرض النتائج.</div></div>
+                <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn btn-outline btn-sm" onclick="loadExamGradesOverview()">↻ تحديث</button><button class="btn btn-gold btn-sm" onclick="saveExamGradesByMode()">💾 حفظ الدرجات</button></div>
+              </div>
+              <div style="overflow:auto"><table id="exam-grades-overview-grid" class="grades-table"></table></div>
             </div>
-            <div style="overflow:auto;padding:0;">
-              <table id="exam-grades-overview-grid" class="grades-table" style="min-width:650px;"></table>
-            </div>
-            <div style="padding:12px 16px;color:var(--muted);font-size:11px;">💡 اكتب الدرجة ثم اضغط Enter للانتقال للطالب التالي. الخانات الفارغة لا تمسح درجات محفوظة عند الحفظ.</div>
+            <div id="eg-import-preview" class="card" style="display:none;padding:16px;margin-top:14px"></div>
           </div>
-          <div id="eg-import-preview" class="card" style="display:none;padding:16px;margin-top:14px;"></div>
+          <div id="eg-transfer-panel" class="eg-hidden-legacy"><table id="eg-transfer-grid"></table><p id="eg-transfer-note"></p></div>
+          <div class="eg-actions">
+            <button class="btn btn-primary" onclick="window.print()">🖨️ طباعة الكشف</button>
+            <button class="btn btn-success" onclick="exportSelectedSubjectGrades()">▦ تصدير Excel</button>
+            <button class="btn btn-danger" onclick="exportSelectedSubjectGradesPdf()">▧ تصدير PDF</button>
           </div>
-          <div id="eg-transfer-panel" class="card" style="display:none;padding:16px;margin-bottom:14px;">
-            <div class="card-header"><div><h3>سجل ترحيل الدور الثاني</h3><p id="eg-transfer-note" style="font-size:11px;color:var(--muted);margin-top:4px;">الطلاب المستحقون حسب نتيجة الدور الأول.</p></div><button class="btn btn-outline btn-sm" onclick="loadTransferLedger()">↻ تحديث</button></div>
-            <div style="overflow:auto;"><table id="eg-transfer-grid" class="grades-table" style="min-width:700px;"></table></div>
-            <button class="btn btn-outline btn-sm" style="margin-top:10px;" onclick="exportTransferLedger()">تصدير Excel</button>
-          </div>
+          <div class="eg-note">ℹ️ ملاحظة: يتم ترحيل الراسبين في الدور الأول تلقائيًا إلى الدور الثاني، مع الاحتفاظ بدرجات الدور الأول كما هي.</div>
         </div>
 
         <!-- BREAK-EVEN POINT (نقطة التعادل) -->
@@ -12978,12 +13014,18 @@ async function handleExamGradesSubjectChange() {
   renderExamGradesOverview();
 }
 let paperExamGradesData = [];
+let paperFirstRoundGradesData = [];
 async function loadPaperExamGrades() {
   const subjectId=document.getElementById('eg-filter-subject')?.value||'';
-  if(!subjectId){paperExamGradesData=[];return;}
+  if(!subjectId){paperExamGradesData=[];paperFirstRoundGradesData=[];return;}
   const {data,error}=await sb.rpc('get_paper_exam_results',{p_subject_id:subjectId,p_exam_round:examGradesRound});
   if(error){showToast('تعذر تحميل الرصد الورقي: '+error.message,'error');paperExamGradesData=[];return;}
   paperExamGradesData=Array.isArray(data)?data:[];
+  if(examGradesRound===2){
+    const first=await sb.rpc('get_paper_exam_results',{p_subject_id:subjectId,p_exam_round:1});
+    if(first.error){showToast('تعذر تحميل نتائج الدور الأول للتحقق من المستحقين: '+first.error.message,'error');paperFirstRoundGradesData=[];return;}
+    paperFirstRoundGradesData=Array.isArray(first.data)?first.data:[];
+  }else paperFirstRoundGradesData=[];
 }
 function togglePaperAbsent(box) {
   const input=document.querySelector('.paper-grade-input[data-student="'+box.dataset.student+'"]');
@@ -12994,54 +13036,73 @@ function renderPaperExamGradesOverview() {
   const branch=document.getElementById('eg-filter-branch')?.value||'';
   const course=document.getElementById('eg-filter-program')?.value||'';
   const search=String(document.getElementById('eg-search-student')?.value||'').trim().toLocaleLowerCase('ar');
-  const paperIds=new Set((paperExamGradesData||[]).map(r=>String(r.student_id)));
-  const studentMap=new Map((allStudents||[]).filter(s=>{
+  const subject=(allSubjects||[]).find(x=>String(x.id)===String(document.getElementById('eg-filter-subject')?.value||''));
+  const pass=Number(subject?(examGradesRound===1?(subject.pass_grade_1??subject.min_pass??50):(subject.pass_grade_2??subject.min_pass??50)):50);
+  const currentMap=new Map((paperExamGradesData||[]).map(r=>[String(r.student_id),r]));
+  let eligibleIds;
+  if(examGradesRound===2){
+    eligibleIds=new Set((paperFirstRoundGradesData||[]).filter(r=>Boolean(r.is_absent)||Number(r.grade??0)<Number(subject?.pass_grade_1??subject?.min_pass??50)).map(r=>String(r.student_id)));
+  }else eligibleIds=new Set((paperExamGradesData||[]).map(r=>String(r.student_id)));
+  const students=(allStudents||[]).filter(s=>{
     if(branch&&s.branch!==branch)return false;
     if(course&&examStudentCourseLabel(s)!==course)return false;
+    if(!eligibleIds.has(String(s.id)))return false;
     if(search&&!(String(s.name||'').toLocaleLowerCase('ar').includes(search)||String(s.enrollment_number??s.registration_number??s.id??'').toLowerCase().includes(search)))return false;
-    return paperIds.has(String(s.id));
-  }).map(s=>[String(s.id),s]));
-  const rows=(paperExamGradesData||[]).map(r=>({r,s:studentMap.get(String(r.student_id))})).filter(x=>x.s);
-  const total=rows.length;
-  const passed=rows.filter(x=>!x.r.is_absent&&Number(x.r.grade)>=50).length;
-  const absent=rows.filter(x=>x.r.is_absent).length;
-  const failed=rows.filter(x=>!x.r.is_absent&&Number(x.r.grade)<50).length;
+    return true;
+  }).sort((a,b)=>examStudentNumber(a)-examStudentNumber(b));
+  const rows=students.map(s=>({s,r:currentMap.get(String(s.id))||null}));
+  const passed=rows.filter(x=>x.r&&!x.r.is_absent&&Number(x.r.grade)>=pass).length;
+  const absent=rows.filter(x=>x.r?.is_absent).length;
+  const failed=rows.filter(x=>x.r&&!x.r.is_absent&&Number(x.r.grade)<pass).length;
+  const transferred=examGradesRound===1?rows.filter(x=>{const r=x.r;return r&&(r.is_absent||Number(r.grade)<pass);}).length:0;
   const set=(id,v)=>{const e=document.getElementById(id);if(e)e.textContent=String(v);};
-  set('eg-paper-total',total);set('eg-paper-pass',passed);set('eg-paper-fail',failed);set('eg-paper-absent',absent);
-  const subject=(allSubjects||[]).find(x=>String(x.id)===String(document.getElementById('eg-filter-subject')?.value||''));
-  const title=document.getElementById('eg-title');if(title)title.textContent=subject?'الرصد الورقي — '+subject.name+' — '+(examGradesRound===1?'الدور الأول':'الدور الثاني'):'الرصد الورقي';
-  const note=document.getElementById('eg-round-note');if(note){const d=(paperExamGradesData||[]).find(x=>x.exam_date)?.exam_date;note.textContent='امتحان ورقي مستقل'+(d?' بتاريخ '+new Date(d+'T00:00:00').toLocaleDateString('ar-EG'):'')+' — النجاح من 50 درجة — الدرجة صفر لا تعني الغياب.';}
-  const html=rows.map(({r,s},i)=>'<tr><td>'+(i+1)+'</td><td><strong>'+escapeHtml(s.enrollment_number??s.registration_number??s.id)+'</strong></td><td style="text-align:right;"><strong>'+escapeHtml(s.name||'')+'</strong></td><td><input class="paper-grade-input" data-student="'+escapeHtml(s.id)+'" type="number" min="0" max="100" step="0.5" value="'+Number(r.grade||0)+'" '+(r.is_absent?'disabled':'')+' style="width:95px;padding:8px;border:1px solid var(--border);border-radius:8px;text-align:center;font-weight:800;"></td><td><label style="display:inline-flex;gap:6px;align-items:center;"><input class="paper-absent-input" data-student="'+escapeHtml(s.id)+'" type="checkbox" '+(r.is_absent?'checked':'')+' onchange="togglePaperAbsent(this)"> غياب</label></td><td>'+(r.is_absent?'<span class="badge badge-danger">راسب (غياب)</span>':Number(r.grade)>=50?'<span class="badge badge-success">ناجح</span>':'<span class="badge badge-danger">راسب</span>')+'</td></tr>').join('');
-  table.innerHTML='<thead><tr><th>#</th><th>رقم الطالب</th><th>اسم الطالب</th><th>الدرجة / 100</th><th>الحضور</th><th>النتيجة</th></tr></thead><tbody>'+(html||'<tr><td colspan="6" style="padding:24px;text-align:center;">لا توجد درجات ورقية مسجلة لهذه المادة والدور.</td></tr>')+'</tbody>';
+  set('eg-paper-total',rows.length);set('eg-paper-pass',passed);set('eg-paper-fail',failed);set('eg-paper-absent',absent);
+  set('eg-summary-total',rows.length);set('eg-summary-pass',passed);set('eg-summary-fail',failed);set('eg-summary-transfer',transferred);set('eg-summary-absent',absent);
+  const title=document.getElementById('eg-title');if(title)title.textContent=subject?'كشف نتائج '+subject.name:'كشف نتائج المادة';
+  const type=document.getElementById('eg-type-chip');if(type)type.textContent='ورقي';
+  const roundChip=document.getElementById('eg-round-chip');if(roundChip)roundChip.textContent=examGradesRound===1?'الدور الأول':'الدور الثاني';
+  const date=document.getElementById('eg-exam-date');if(date){const d=(paperExamGradesData||[]).find(x=>x.exam_date)?.exam_date;date.textContent=d?new Date(d+'T00:00:00').toLocaleDateString('ar-EG'):'—';}
+  const note=document.getElementById('eg-round-note');if(note)note.textContent=examGradesRound===2?'طلاب هذه القائمة هم الراسبون أو الغائبون في الدور الأول فقط، وتم تحميلهم تلقائيًا للدور الثاني.':'النتائج الورقية المسجلة للمادة في الدور الأول.';
+  const statusFilter=document.getElementById('eg-filter-status')?.value||'';
+  const filtered=rows.filter(({r})=>{const status=!r?'pending':r.is_absent||Number(r.grade)<pass?'fail':'pass';return !statusFilter||status===statusFilter;});
+  const html=filtered.map(({r,s},i)=>{
+    const grade=r?(r.is_absent?0:Number(r.grade||0)):'';
+    const state=!r?'<span class="eg-status-pill eg-status-pending">في انتظار النتيجة ⟳</span>':r.is_absent?'<span class="eg-status-pill eg-status-fail">راسب (غياب) ✖</span>':Number(r.grade)>=pass?'<span class="eg-status-pill eg-status-pass">ناجح ✔</span>':'<span class="eg-status-pill eg-status-fail">راسب ✖</span>';
+    const detail=' <button class="btn btn-outline btn-sm" onclick="openProfile(\''+String(s.id).replace(/'/g,'\\\\\\'')+'\')">عرض التفاصيل ◉</button>';
+    return '<tr><td>'+(i+1)+'</td><td style="text-align:right;min-width:190px"><strong>'+escapeHtml(s.name||'')+'</strong></td><td>'+escapeHtml(s.enrollment_number??s.registration_number??s.id)+'</td><td><input class="paper-grade-input" data-student="'+escapeHtml(s.id)+'" type="number" min="0" max="'+Number(subject?.max_grade_2??subject?.max_grade_1??100)+'" step="0.5" value="'+grade+'" '+(r?.is_absent?'disabled':'')+' style="width:95px;padding:8px;border:1px solid #cbd7e6;border-radius:8px;text-align:center;font-weight:900"></td><td>'+state+'</td><td>'+(examGradesRound===2?'منقول للدور الثاني':r?.is_absent?'غياب':'—')+'</td><td>'+detail+'</td></tr>';
+  }).join('');
+  table.innerHTML='<thead><tr><th>م</th><th>اسم الطالب</th><th>رقم القيد</th><th>الدرجة</th><th>الحالة</th><th>ملاحظات</th><th>التفاصيل</th></tr></thead><tbody>'+(html||'<tr><td colspan="7" style="padding:24px;text-align:center">لا توجد نتائج مطابقة.</td></tr>')+'</tbody>';
   const save=document.querySelector('button[onclick="saveExamGradesByMode()"]');if(save){save.style.display='inline-flex';save.textContent='💾 حفظ الدرجات';}
   const es=document.getElementById('eg-electronic-stats');if(es)es.style.display='none';
-  const ps=document.getElementById('eg-paper-stats');if(ps)ps.style.display='grid';
+  const ps=document.getElementById('eg-paper-stats');if(ps)ps.style.display='none';
   document.querySelectorAll('.eg-electronic-actions').forEach(e=>e.style.display='none');
-}
-async function savePaperExamGradesOverview() {
+}async function savePaperExamGradesOverview() {
   const subjectId=document.getElementById('eg-filter-subject')?.value||'';
   if(!subjectId){showToast('اختر المادة أولاً','error');return;}
+  const subject=(allSubjects||[]).find(x=>String(x.id)===String(subjectId));
   const inputs=[...document.querySelectorAll('.paper-grade-input')];
   const rows=[],expected=[];let invalid=0;
   inputs.forEach(input=>{
     const studentId=String(input.dataset.student||'');
     const absent=document.querySelector('.paper-absent-input[data-student="'+studentId+'"]')?.checked===true;
     const raw=String(input.value??'').trim();
-    const grade=absent?0:(raw===''?NaN:Number(raw));
-    if(!studentId||!Number.isFinite(grade)||grade<0||grade>100){input.style.borderColor='#dc2626';invalid++;return;}
+    if(raw===''&&!absent)return;
+    const grade=absent?0:Number(raw);
+    const max=Number(examGradesRound===1?(subject?.max_grade_1??100):(subject?.max_grade_2??subject?.max_grade_1??100));
+    if(!studentId||!Number.isFinite(grade)||grade<0||grade>max){input.style.borderColor='#dc2626';invalid++;return;}
     const old=(paperExamGradesData||[]).find(x=>String(x.student_id)===studentId)||{};
-    rows.push({student_id:studentId,subject_id:subjectId,exam_round:examGradesRound,grade,is_absent:absent,exam_date:old.exam_date||'2026-12-09',max_grade:Number(old.max_grade||100),min_pass:Number(old.min_pass||50),sort_order:Number(old.sort_order||0)});
+    rows.push({student_id:studentId,subject_id:subjectId,exam_round:examGradesRound,grade,is_absent:absent,exam_date:old.exam_date||null,max_grade:max,min_pass:Number(examGradesRound===1?(subject?.pass_grade_1??50):(subject?.pass_grade_2??50)),sort_order:Number(old.sort_order||0)});
     expected.push({student_id:studentId,grade,is_absent:absent});
   });
-  if(invalid){showToast('راجع الدرجات المحددة بالأحمر؛ الدرجة من صفر إلى 100.','error');return;}
-  if(!rows.length){showToast('لا توجد درجات ظاهرة للحفظ.','info');return;}
+  if(invalid){showToast('راجع الدرجات المحددة بالأحمر؛ الدرجة خارج النطاق المسموح.','error');return;}
+  if(!rows.length){showToast('لا توجد درجات جديدة للحفظ. الطلاب المنقولون ما زالوا ظاهرين في القائمة.','info');return;}
   const btn=document.querySelector('button[onclick="saveExamGradesByMode()"]');if(btn){btn.disabled=true;btn.textContent='جاري الحفظ...';}
   try{
     const {data,error}=await sb.rpc('upsert_paper_exam_results',{p_rows:rows});if(error)throw error;
     await loadPaperExamGrades();
     const map=new Map((paperExamGradesData||[]).map(x=>[String(x.student_id),x]));
     if(expected.some(x=>{const y=map.get(x.student_id);return !y||Number(y.grade)!==x.grade||Boolean(y.is_absent)!==x.is_absent;}))throw new Error('لم يتم تأكيد كل درجات الرصد الورقي بعد إعادة القراءة');
-    try{await logActivity('edit','حفظ درجات الامتحان الورقي — '+((allSubjects||[]).find(x=>String(x.id)===String(subjectId))?.name||'المادة المختارة'));}catch(e){console.warn(e);}
+    try{await logActivity('edit','حفظ درجات الامتحان الورقي — '+(subject?.name||'المادة المختارة'));}catch(e){console.warn(e);}
     showToast('تم حفظ '+rows.length+' درجة ورقية والتحقق منها بنجاح');
     renderExamGradesOverview();
   }catch(e){console.error(e);showToast('تعذر تأكيد حفظ الرصد الورقي: '+e.message,'error');}
