@@ -13003,12 +13003,18 @@ function refreshExamGradesSubjectOptions() {
   if(options.some(x=>String(x.id)===old))sel.value=old;else if(options.length){const preferred=mode==='paper'?options.find(x=>String(x.name||'').includes('مصطلحات طبيه')||String(x.name||'').includes('مصطلحات طبية')):null;sel.value=String((preferred||options[0]).id);}
 }
 async function setExamGradesMode(mode) {
+  const selected=mode==='paper'?'paper':'electronic';
   const sel=document.getElementById('eg-mode');
-  if(sel)sel.value=mode==='paper'?'paper':'electronic';
+  if(sel)sel.value=selected;
+  const paperButton=document.getElementById('eg-mode-paper'),electronicButton=document.getElementById('eg-mode-electronic');
+  if(paperButton)paperButton.classList.toggle('active',selected==='paper');
+  if(electronicButton)electronicButton.classList.toggle('active',selected==='electronic');
+  const type=document.getElementById('eg-type-chip');if(type)type.textContent=selected==='paper'?'ورقي':'إلكتروني';
   refreshExamGradesSubjectOptions();
-  if(getExamGradesMode()==='paper') await loadPaperExamGrades();
+  if(selected==='paper') await loadPaperExamGrades();
   renderExamGradesOverview();
 }
+function exportSelectedSubjectGradesPdf(){window.print();}
 async function handleExamGradesSubjectChange() {
   if(getExamGradesMode()==='paper') await loadPaperExamGrades();
   renderExamGradesOverview();
@@ -13243,10 +13249,18 @@ function renderExamGradesOverview() {
     const source=g[gradeField+'_source'];
     const absent=examGradesRound===1&&mode==='electronic'&&String(g.grade_1_note||'').trim()==='غياب';
     const attendance=examGradesRound===1&&mode==='electronic'?'<td><label><input class="eg-electronic-absent" type="checkbox" data-student="'+escapeHtml(s.id)+'" '+(absent?'checked':'')+' onchange="toggleElectronicAbsence(this)"> غياب</label></td>':'<td>—</td>';
-    return '<tr><td style="width:55px;">'+(i+1)+'</td><td style="min-width:115px;"><strong>'+escapeHtml(s.enrollment_number??s.registration_number??s.id)+'</strong></td><td style="min-width:190px;text-align:right;"><strong>'+escapeHtml(s.name||'')+'</strong><div style="font-size:10px;color:var(--muted);">'+escapeHtml(s.branch||'')+'</div></td><td style="min-width:140px;"><input type="text" inputmode="decimal" lang="en" dir="ltr" oninput="this.value=toEnglishDigits(this.value)" class="exam-grade-grid-input" data-student="'+escapeHtml(s.id)+'" data-subject="'+escapeHtml(subject.id)+'" data-round="'+examGradesRound+'" value="'+(value!=null?escapeHtml(value):'')+'" min="0" max="'+max+'" step="0.01" placeholder="—" '+(mode==='electronic'?'readonly':'')+' style="width:105px;padding:9px;border:1.5px solid var(--border);border-radius:8px;text-align:center;font-weight:800;font-size:15px;font-family:Arial,sans-serif;direction:ltr;"></td>'+attendance+'<td style="min-width:90px;">'+(absent?'<span class="badge badge-danger">راسب (غياب)</span>':(value==null?'<span class="badge badge-gray">لم تُرصد</span>':Number(value)>=pass?'<span class="badge badge-success">ناجح</span>':'<span class="badge badge-danger">راسب</span>'))+(source==='electronic'?'<div style="font-size:9px;color:#1d4ed8;">درجة إلكترونية</div>':'')+'</td></tr>';
+    const state=absent?'<span class="eg-status-pill eg-status-fail">راسب (غياب)</span>':(value==null?'<span class="eg-status-pill eg-status-pending">في انتظار النتيجة</span>':Number(value)>=pass?'<span class="eg-status-pill eg-status-pass">ناجح</span>':'<span class="eg-status-pill eg-status-fail">راسب</span>');
+    const detail='<button class="btn btn-outline btn-sm" onclick="openProfile(\''+String(s.id).replace(/'/g,'\\\\\\'')+'\')">عرض التفاصيل ◉</button>';
+    return '<tr><td style="width:55px;">'+(i+1)+'</td><td style="min-width:190px;text-align:right;"><strong>'+escapeHtml(s.name||'')+'</strong></td><td style="min-width:115px;"><strong>'+escapeHtml(s.enrollment_number??s.registration_number??s.id)+'</strong></td><td style="min-width:140px;"><input type="text" inputmode="decimal" lang="en" dir="ltr" oninput="this.value=toEnglishDigits(this.value)" class="exam-grade-grid-input" data-student="'+escapeHtml(s.id)+'" data-subject="'+escapeHtml(subject.id)+'" data-round="'+examGradesRound+'" value="'+(value!=null?escapeHtml(value):'')+'" min="0" max="'+max+'" step="0.01" placeholder="—" '+(mode==='electronic'?'readonly':'')+' style="width:105px;padding:9px;border:1.5px solid var(--border);border-radius:8px;text-align:center;font-weight:800;font-size:15px;font-family:Arial,sans-serif;direction:ltr;"></td><td>'+state+'</td><td>'+(absent?'غياب':examGradesRound===2?'منقول للدور الثاني':'—')+'</td><td>'+detail+'</td></tr>';
   }).join('');
-  table.innerHTML='<thead><tr><th>#</th><th>رقم القيد</th><th>اسم الطالب</th><th>'+(mode==='paper'?'الدرجة الورقية':'الدرجة الإلكترونية')+' / '+max+'</th><th>الحضور / الغياب</th><th>الحالة</th></tr></thead><tbody>'+(rows||'<tr><td colspan="6" style="padding:25px;text-align:center;">لا يوجد طلاب مطابقون لهذه المجموعة.</td></tr>')+'</tbody>';
+  table.innerHTML='<thead><tr><th>م</th><th>اسم الطالب</th><th>رقم القيد</th><th>'+(mode==='paper'?'الدرجة الورقية':'الدرجة الإلكترونية')+' / '+max+'</th><th>الحالة</th><th>ملاحظات</th><th>التفاصيل</th></tr></thead><tbody>'+(rows||'<tr><td colspan="7" style="padding:25px;text-align:center;">لا يوجد طلاب مطابقون لهذه المجموعة.</td></tr>')+'</tbody>';
   stat('eg-stat-total',eligible.length);stat('eg-stat-done',done);stat('eg-stat-pending',eligible.length-done);stat('eg-stat-max',max);
+  const summaryPass=eligible.filter(s=>{const g=gradesMap.get(String(s.id)+'::'+String(subject.id))||{};const v=g[gradeField+'_source']===(mode==='paper'?'paper':'electronic')?g[gradeField]:null;return v!=null&&Number(v)>=pass;}).length;
+  const summaryFail=eligible.filter(s=>{const g=gradesMap.get(String(s.id)+'::'+String(subject.id))||{};const v=g[gradeField+'_source']===(mode==='paper'?'paper':'electronic')?g[gradeField]:null;return v!=null&&(Number(v)<pass||(examGradesRound===1&&String(g.grade_1_note||'').trim()==='غياب'));}).length;
+  const summaryAbsent=eligible.filter(s=>{const g=gradesMap.get(String(s.id)+'::'+String(subject.id))||{};return examGradesRound===1&&String(g.grade_1_note||'').trim()==='غياب';}).length;
+  const summaryTransfer=examGradesRound===1?eligible.filter(s=>{const g=gradesMap.get(String(s.id)+'::'+String(subject.id))||{};return g.grade_1_source===(mode==='paper'?'paper':'electronic')&&(String(g.grade_1_note||'').trim()==='غياب'||(g.grade_1!=null&&Number(g.grade_1)<Number(subject.pass_grade_1??subject.min_pass??25)));}).length:0;
+  const setSummary=(id,v)=>{const e=document.getElementById(id);if(e)e.textContent=String(v);};
+  setSummary('eg-summary-total',eligible.length);setSummary('eg-summary-pass',summaryPass);setSummary('eg-summary-fail',summaryFail);setSummary('eg-summary-transfer',summaryTransfer);setSummary('eg-summary-absent',summaryAbsent);
   table.querySelectorAll('.exam-grade-grid-input').forEach((input,i,arr)=>input.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();arr[i+1]?.focus();}}));
 }
 function currentSubjectGradeContext(){
