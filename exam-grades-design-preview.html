@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>معاينة تصميم نظام الرصد الذكي</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&display=swap');
+:root{--navy:#152238;--navy2:#263f70;--gold:#c9a24c;--gold2:#e8c87a;--bg:#f3f5fa;--white:#fff;--text:#1a2437;--muted:#6b7690;--success:#16a34a;--danger:#dc2626;--warning:#d97706;--border:#e4e8f2}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font-family:'Cairo',sans-serif}
+.wrap{max-width:1440px;margin:auto;padding:22px}.hero{background:linear-gradient(135deg,var(--navy),var(--navy2));color:#fff;border-radius:16px;padding:22px 24px;box-shadow:0 8px 24px #15223820;border-top:4px solid var(--gold)}
+.hero-top{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}.eyebrow{font-size:10px;letter-spacing:1px;color:var(--gold2);font-weight:800}.hero h1{font-size:22px;margin:4px 0;font-weight:900}.hero p{font-size:12px;color:#dbeafe;margin:0}.preview{font-size:11px;background:#ffffff18;border:1px solid #ffffff30;padding:7px 12px;border-radius:20px;color:#fff}
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:16px 0}.stat{background:#fff;border:1px solid var(--border);border-radius:13px;padding:15px 17px;box-shadow:0 2px 7px #15223808}.stat .label{font-size:11px;color:var(--muted);font-weight:700}.stat .value{font-size:27px;font-weight:900;color:var(--navy);margin-top:3px}.stat.pass .value{color:var(--success)}.stat.fail .value{color:var(--danger)}.stat.absent .value{color:var(--warning)}
+.panel{background:#fff;border:1px solid var(--border);border-radius:14px;margin-bottom:15px;box-shadow:0 2px 7px #15223808;overflow:hidden}.panel-head{padding:14px 18px;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}.panel-head h2{font-size:14px;color:var(--navy);margin:0;font-weight:900}.panel-body{padding:16px 18px}
+.filters{display:grid;grid-template-columns:repeat(5,minmax(140px,1fr));gap:12px}.field label{display:block;font-size:11px;color:var(--muted);font-weight:800;margin:0 0 6px}.field select,.field input{width:100%;height:40px;border:1px solid var(--border);border-radius:9px;padding:7px 10px;background:#fff;color:var(--text);font:600 12px 'Cairo',sans-serif;outline:none}.field select:focus,.field input:focus{border-color:var(--gold);box-shadow:0 0 0 3px #c9a24c20}
+.mode-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.mode{border:1px solid var(--border);background:#f8fafc;color:var(--navy);padding:8px 15px;border-radius:9px;font:800 12px 'Cairo',sans-serif}.mode.active{background:var(--navy);border-color:var(--navy);color:var(--gold2)}.round{display:flex;gap:7px}.round button{border:1px solid var(--border);background:#fff;color:var(--navy);padding:7px 13px;border-radius:8px;font:700 11px 'Cairo',sans-serif}.round button.active{background:#fff8e8;border-color:var(--gold);color:#805b12}
+.actions{display:flex;gap:7px;flex-wrap:wrap}.btn{border:0;border-radius:8px;padding:8px 13px;font:800 11px 'Cairo',sans-serif}.btn.gold{background:var(--gold);color:var(--navy)}.btn.dark{background:var(--navy);color:#fff}.btn.outline{background:#fff;border:1px solid var(--border);color:var(--navy)}
+.table-wrap{overflow:auto}table{width:100%;border-collapse:collapse;min-width:780px}thead{background:#f6f8fc}th{padding:12px 14px;text-align:right;color:var(--muted);font-size:11px;font-weight:900;border-bottom:1px solid var(--border);white-space:nowrap}td{padding:12px 14px;font-size:12px;border-bottom:1px solid #eef1f6}tbody tr:hover{background:#fbfcff}.num{font-weight:900;color:var(--navy);direction:ltr;display:inline-block}.student{font-weight:800;color:var(--navy)}.subtext{display:block;color:var(--muted);font-size:10px;margin-top:2px}.score{font-weight:900;direction:ltr;display:inline-block}.pill{display:inline-block;padding:4px 10px;border-radius:20px;font-size:10px;font-weight:900}.pill.pass{background:#dcfce7;color:#15803d}.pill.fail{background:#fee2e2;color:#b91c1c}.pill.absent{background:#fff3d6;color:#9a6700}.note{color:var(--muted);font-size:11px}.foot{font-size:10px;color:var(--muted);padding:12px 18px;border-top:1px solid var(--border);background:#fcfdff}
+@media(max-width:900px){.stats{grid-template-columns:repeat(2,1fr)}.filters{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:520px){.wrap{padding:12px}.hero{padding:17px}.hero h1{font-size:18px}.stats{gap:8px}.stat{padding:11px}.stat .value{font-size:22px}.filters{grid-template-columns:1fr}.panel-body{padding:12px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header class="hero">
+ <div class="hero-top"><div><div class="eyebrow">ANDALUS ACADEMY • SMART GRADES</div><h1>🎯 نظام الرصد الذكي للدرجات</h1><p>كشف موحد للطلاب — المادة — نوع الامتحان — الدور</p></div><span class="preview">معاينة تصميم فقط · بيانات تجريبية</span></div>
+</header>
+<section class="stats" aria-label="إحصائيات الدرجات">
+ <div class="stat"><div class="label">إجمالي الطلاب</div><div class="value" id="total">8</div></div>
+ <div class="stat pass"><div class="label">ناجح</div><div class="value" id="passed">4</div></div>
+ <div class="stat fail"><div class="label">راسب</div><div class="value" id="failed">3</div></div>
+ <div class="stat absent"><div class="label">لم تُرصد درجته / غياب</div><div class="value" id="pending">1</div></div>
+</section>
+<section class="panel">
+ <div class="panel-head"><h2>اختيارات الرصد</h2><div class="mode-row"><button class="mode active" data-mode="paper">رصد ورقي</button><button class="mode" data-mode="electronic">رصد إلكتروني</button></div></div>
+ <div class="panel-body">
+  <div class="filters">
+   <div class="field"><label for="branch">الفرع</label><select id="branch"><option value="">كل الفروع</option><option>كفر الدوار</option><option>فرع اسكندرية</option></select></div>
+   <div class="field"><label for="group">المجموعة / النظام</label><select id="group"><option value="">كل المجموعات</option><option>مساعد خدمات صحية — أساسي</option><option>مساعد خدمات صحية — احترافي</option></select></div>
+   <div class="field"><label for="subject">المادة</label><select id="subject"><option value="">كل المواد</option><option>الباطنة والطوارئ</option><option>المصطلحات الطبية</option><option>الإسعافات الأولية</option></select></div>
+   <div class="field"><label for="search">بحث بالاسم أو رقم القيد</label><input id="search" placeholder="اكتب الاسم أو رقم القيد"></div>
+   <div class="field"><label>الدور</label><div class="round"><button class="active" data-round="1">الدور الأول</button><button data-round="2">الدور الثاني</button></div></div>
+  </div>
+ </div>
+</section>
+<section class="panel">
+ <div class="panel-head"><h2 id="table-title">كشف درجات المادة — الدور الأول</h2><div class="actions"><button class="btn outline" type="button" onclick="window.print()">🖨 طباعة المعاينة</button><button class="btn outline" type="button" disabled title="يتم تفعيل التصدير في مرحلة ربط الوظائف">تصدير Excel</button><button class="btn gold" type="button" disabled title="يتم تفعيل الرصد في مرحلة ربط الوظائف">طرق الرصد</button></div></div>
+ <div class="table-wrap"><table><thead><tr><th>رقم القيد</th><th>اسم الطالب</th><th>الدرجة</th><th>النسبة المئوية</th><th>الحالة</th><th>ملاحظات</th></tr></thead><tbody id="rows"></tbody></table></div>
+ <div class="foot">هذه شاشة معاينة شكلية ببيانات افتراضية فقط. لا يوجد اتصال بقاعدة البيانات، ولا يتم حفظ أو تعديل أي درجات.</div>
+</section>
+</div>
+<script>
+const demo=[
+ {id:'A-1021',name:'أحمد محمد علي',branch:'كفر الدوار',group:'مساعد خدمات صحية — أساسي',subject:'الباطنة والطوارئ',paper:78,electronic:82,round:1,max:100,note:''},
+ {id:'A-1022',name:'منة الله إبراهيم',branch:'كفر الدوار',group:'مساعد خدمات صحية — أساسي',subject:'الباطنة والطوارئ',paper:92,electronic:90,round:1,max:100,note:'مراجعة نموذج الإجابة'},
+ {id:'A-1023',name:'محمود حسن السيد',branch:'فرع اسكندرية',group:'مساعد خدمات صحية — احترافي',subject:'الباطنة والطوارئ',paper:42,electronic:45,round:1,max:100,note:''},
+ {id:'A-1024',name:'سارة أحمد محمود',branch:'كفر الدوار',group:'مساعد خدمات صحية — احترافي',subject:'المصطلحات الطبية',paper:65,electronic:70,round:1,max:100,note:''},
+ {id:'A-1025',name:'يوسف خالد عبد الله',branch:'فرع اسكندرية',group:'مساعد خدمات صحية — أساسي',subject:'المصطلحات الطبية',paper:0,electronic:null,round:1,max:100,note:'غياب'},
+ {id:'A-1026',name:'نورهان سمير',branch:'كفر الدوار',group:'مساعد خدمات صحية — أساسي',subject:'الإسعافات الأولية',paper:55,electronic:60,round:1,max:100,note:''},
+ {id:'A-1027',name:'عمر أشرف',branch:'فرع اسكندرية',group:'مساعد خدمات صحية — احترافي',subject:'الباطنة والطوارئ',paper:35,electronic:40,round:1,max:100,note:''},
+ {id:'A-1028',name:'مي أحمد',branch:'كفر الدوار',group:'مساعد خدمات صحية — احترافي',subject:'المصطلحات الطبية',paper:null,electronic:null,round:1,max:100,note:'لم تُرصد الدرجة'}
+];
+let mode='paper',round=1;
+const $=id=>document.getElementById(id);
+function render(){
+ const branch=$('branch').value,group=$('group').value,subject=$('subject').value,q=$('search').value.trim().toLocaleLowerCase('ar');
+ const field=mode==='paper'?'paper':'electronic';
+ const rows=demo.filter(x=>(!branch||x.branch===branch)&&(!group||x.group===group)&&(!subject||x.subject===subject)&&x.round===round&&(!q||(x.name.toLocaleLowerCase('ar').includes(q)||x.id.toLocaleLowerCase().includes(q))));
+ $('rows').innerHTML=rows.map(x=>{
+  const score=x[field],absent=x.note==='غياب',pass=score!==null&&score>=50&&!absent,fail=score!==null&&!pass&&!absent;
+  const pct=score===null?'—':Math.round(score/x.max*100)+'%';
+  const status=score===null?'<span class="pill absent">لم تُرصد</span>':absent?'<span class="pill fail">راسب</span>':pass?'<span class="pill pass">ناجح</span>':'<span class="pill fail">راسب</span>';
+  return '<tr><td><span class="num">'+x.id+'</span></td><td><span class="student">'+x.name+'</span><span class="subtext">'+x.branch+' · '+x.group+'</span></td><td><span class="score">'+(score===null?'—':score+' / '+x.max)+'</span></td><td>'+pct+'</td><td>'+status+'</td><td class="note">'+(absent?'غياب':x.note||'—')+'</td></tr>';
+ }).join('')||'<tr><td colspan="6" style="text-align:center;padding:25px;color:#6b7690">لا توجد نتائج مطابقة للفلاتر.</td></tr>';
+ const vals=rows.map(x=>x[field]),passed=rows.filter(x=>x[field]!==null&&x[field]>=50&&x.note!=='غياب').length,failed=rows.filter(x=>x[field]!==null&&(x[field]<50||x.note==='غياب')).length,pending=rows.filter(x=>x[field]===null).length;
+ $('total').textContent=rows.length;$('passed').textContent=passed;$('failed').textContent=failed;$('pending').textContent=pending;
+ $('table-title').textContent='كشف درجات المادة — '+(round===1?'الدور الأول':'الدور الثاني')+' — '+(mode==='paper'?'ورقي':'إلكتروني');
+}
+document.querySelectorAll('[data-mode]').forEach(b=>b.addEventListener('click',()=>{mode=b.dataset.mode;document.querySelectorAll('[data-mode]').forEach(x=>x.classList.toggle('active',x===b));render()}));
+document.querySelectorAll('[data-round]').forEach(b=>b.addEventListener('click',()=>{round=Number(b.dataset.round);document.querySelectorAll('[data-round]').forEach(x=>x.classList.toggle('active',x===b));render()}));
+['branch','group','subject','search'].forEach(id=>$(id).addEventListener(id==='search'?'input':'change',render));
+render();
+</script>
+</body></html>
