@@ -13097,7 +13097,7 @@ function renderPaperExamGradesOverview() {
     const max=Number(examGradesRound===1?(subject?.max_grade_1??100):(subject?.max_grade_2??subject?.max_grade_1??100));
     if(!studentId||!Number.isFinite(grade)||grade<0||grade>max){input.style.borderColor='#dc2626';invalid++;return;}
     const old=(paperExamGradesData||[]).find(x=>String(x.student_id)===studentId)||{};
-    rows.push({student_id:studentId,subject_id:subjectId,exam_round:examGradesRound,grade,is_absent:absent,exam_date:old.exam_date||null,max_grade:max,min_pass:Number(examGradesRound===1?(subject?.pass_grade_1??50):(subject?.pass_grade_2??50)),sort_order:Number(old.sort_order||0)});
+    rows.push({student_id:studentId,subject_id:subjectId,exam_round:examGradesRound,grade,is_absent:absent,exam_date:old.exam_date||new Date().toISOString().slice(0,10),max_grade:max,min_pass:Number(examGradesRound===1?(subject?.pass_grade_1??50):(subject?.pass_grade_2??50)),sort_order:Number(old.sort_order||0)});
     expected.push({student_id:studentId,grade,is_absent:absent});
   });
   if(invalid){showToast('راجع الدرجات المحددة بالأحمر؛ الدرجة خارج النطاق المسموح.','error');return;}
@@ -13207,7 +13207,7 @@ function renderExamGradesOverview() {
   if (examGradesActiveView === 'transfer') { loadTransferLedger(); return; }
   const mode=getExamGradesMode();
   const selectedSubject=(allSubjects||[]).find(x=>String(x.id)===String(document.getElementById('eg-filter-subject')?.value||''));
-  const isSpecialPaper=mode==='paper'&&selectedSubject&&((paperExamGradesData||[]).length>0||String(selectedSubject.name||'').includes('الباطنه')||String(selectedSubject.name||'').includes('الباطنة')||String(selectedSubject.name||'').includes('مصطلحات طبيه')||String(selectedSubject.name||'').includes('مصطلحات طبية'));
+  const isSpecialPaper=mode==='paper'&&!!selectedSubject;
   if(isSpecialPaper) {
     renderPaperExamGradesOverview();
     return;
