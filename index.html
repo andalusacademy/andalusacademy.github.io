@@ -13345,12 +13345,12 @@ function exportSelectedSubjectGrades(){
   const max=Number(round===1?(subject.max_grade_1??100):(subject.max_grade_2??subject.max_grade_1??100));
   let rows=[];
   if(getExamGradesMode()==='paper'){
-    const current=new Map((paperExamGradesData||[]).map(g=>[String(g.student_id),g]));
-    const first=new Map((paperFirstRoundGradesData||[]).map(g=>[String(g.student_id),g]));
+    const current=new Map(getMergedPaperExamRows(round).map(g=>[String(g.student_id),g]));
+    const first=new Map(getMergedPaperExamRows(1).map(g=>[String(g.student_id),g]));
     const eligible=round===1?students:students.filter(s=>{const g=first.get(String(s.id));return g&&(Boolean(g.is_absent)||Number(g.grade??0)<Number(subject.pass_grade_1??subject.min_pass??50));});
     rows=eligible.map(s=>{const g=current.get(String(s.id))||{};return {'رقم القيد':s.enrollment_number??s.registration_number??s.id,'اسم الطالب':s.name,'الدرجة النهائية':g.grade??'','الحالة':!g.student_id?'في انتظار النتيجة':g.is_absent?'غياب':Number(g.grade)>=Number(round===1?(subject.pass_grade_1??50):(subject.pass_grade_2??50))?'ناجح':'راسب','المادة':subject.name,'الفرع':s.branch||'','المجموعة':examStudentCourseLabel(s),'الدور':round,'الدرجة العظمى':max};});
   }else{
-    const gradesMap=new Map((allGradesOverviewData||[]).map(g=>[String(g.student_id)+'::'+String(g.subject_id),g]));
+    const {gradesMap}=getExamGradeRows();
     const eligible=round===1?students:students.filter(s=>{const g=gradesMap.get(String(s.id)+'::'+String(subject.id));return g?.grade_1_source==='electronic'&&(String(g.grade_1_note||'').trim()==='غياب'||(g.grade_1!=null&&Number(g.grade_1)<Number(subject.pass_grade_1??subject.min_pass??25)));});
     rows=eligible.map(s=>{const g=gradesMap.get(String(s.id)+'::'+String(subject.id))||{};const field=round===1?'grade_1':'grade_2';const value=g[field+'_source']==='electronic'?(g[field]??''):'';return {'رقم القيد':s.enrollment_number??s.registration_number??s.id,'اسم الطالب':s.name,'الدرجة النهائية':value,'الحالة':value===''?'في انتظار النتيجة':Number(value)>=Number(round===1?(subject.pass_grade_1??25):(subject.pass_grade_2??25))?'ناجح':'راسب','المادة':subject.name,'الفرع':s.branch||'','المجموعة':examStudentCourseLabel(s),'الدور':round,'الدرجة العظمى':max};});
   }
