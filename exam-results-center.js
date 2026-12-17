@@ -68,8 +68,9 @@
     const mode = typeof getExamGradesMode === 'function' ? getExamGradesMode() : 'electronic';
     const paper = mode === 'paper';
     const total = paper ? statValue('#eg-paper-total', String(activeStudents().length)) : statValue('#eg-stat-total', String(activeStudents().length));
-    const pass = paper ? statValue('#eg-paper-pass') : '—';
-    const fail = paper ? statValue('#eg-paper-fail') : '—';
+    const grid = $('#exam-grades-overview-grid');
+    const pass = paper ? statValue('#eg-paper-pass') : String(grid?.querySelectorAll('.badge-success').length ?? 0);
+    const fail = paper ? statValue('#eg-paper-fail') : String(grid?.querySelectorAll('.badge-danger').length ?? 0);
     const absent = paper ? statValue('#eg-paper-absent') : '—';
     const pending = paper ? '—' : statValue('#eg-stat-pending');
     stats.innerHTML = [
