@@ -13223,13 +13223,15 @@ function renderExamGradesOverview() {
   const max=subject ? Number(examGradesRound===1?(subject.max_grade_1??100):(subject.max_grade_2??subject.max_grade_1??100)) : 0;
   const gradeField=examGradesRound===1?'grade_1':'grade_2';
   const pass=subject ? Number(examGradesRound===1?(subject.pass_grade_1??subject.min_pass??25):(subject.pass_grade_2??subject.pass_grade_1??subject.min_pass??25)) : 0;
-  const eligible=subject ? students.filter(s=>{
+  let eligible=subject ? students.filter(s=>{
     if(examGradesRound===1)return true;
     const g=gradesMap.get(String(s.id)+'::'+String(subject.id));
     const p=Number(subject.pass_grade_1??subject.min_pass??25);
     const expectedSource=mode==='paper'?'paper':'electronic';
     return g?.grade_1_source===expectedSource && (String(g.grade_1_note||'').trim()==='غياب' || (g.grade_1!=null && Number(g.grade_1)<p));
   }) : [];
+  const selectedStatus=document.getElementById('eg-filter-status')?.value||'';
+  if(selectedStatus)eligible=eligible.filter(s=>{const g=gradesMap.get(String(s.id)+'::'+String(subject.id))||{};const value=g[examGradesRound===1?'grade_1':'grade_2'];const absent=examGradesRound===1&&String(g.grade_1_note||'').trim()==='غياب';const status=absent?'fail':value==null?'pending':Number(value)>=pass?'pass':'fail';return status===selectedStatus;});
   let done=0;
   const title=document.getElementById('eg-title');
   if(title)title.textContent=subject ? (mode==='paper'?'الرصد الورقي — ':'الرصد الإلكتروني — ')+subject.name+' — '+(examGradesRound===1?'الدور الأول':'الدور الثاني') : 'كشف درجات المادة';
@@ -13273,12 +13275,19 @@ function exportSelectedSubjectGrades(){
   if(typeof XLSX==='undefined'){showToast('مكتبة Excel غير متاحة حالياً','error');return;}
   const {students,subject,round,branch,course}=currentSubjectGradeContext();
   if(!subject){showToast('اختر المادة أولاً','error');return;}
-  const gradesMap=new Map((allGradesOverviewData||[]).map(g=>[String(g.student_id)+'::'+String(g.subject_id),g]));
-  const field=round===1?'grade_1':'grade_2';
   const max=Number(round===1?(subject.max_grade_1??100):(subject.max_grade_2??subject.max_grade_1??100));
-  const eligible=round===1?students:students.filter(s=>{const g=gradesMap.get(String(s.id)+'::'+String(subject.id));return g?.grade_1_source==='electronic'&&(String(g.grade_1_note||'').trim()==='غياب'||(g.grade_1!=null&&Number(g.grade_1)<Number(subject.pass_grade_1??subject.min_pass??25)));});
-  const rows=eligible.map(s=>{const g=gradesMap.get(String(s.id)+'::'+String(subject.id))||{};const value=g[field+'_source']==='electronic'?(g[field]??''):'';return { 'رقم القيد':s.enrollment_number??s.registration_number??s.id,'اسم الطالب':s.name,'الدرجة النهائية':value,'المادة':subject.name,'الفرع':s.branch||'','المجموعة':examStudentCourseLabel(s),'الدور':round,'الدرجة العظمى':max };});
-  const ws=XLSX.utils.json_to_sheet(rows);ws['!cols']=[{wch:16},{wch:30},{wch:18},{wch:24},{wch:18},{wch:28},{wch:10},{wch:16}];
+  let rows=[];
+  if(getExamGradesMode()==='paper'){
+    const current=new Map((paperExamGradesData||[]).map(g=>[String(g.student_id),g]));
+    const first=new Map((paperFirstRoundGradesData||[]).map(g=>[String(g.student_id),g]));
+    const eligible=round===1?students:students.filter(s=>{const g=first.get(String(s.id));return g&&(Boolean(g.is_absent)||Number(g.grade??0)<Number(subject.pass_grade_1??subject.min_pass??50));});
+    rows=eligible.map(s=>{const g=current.get(String(s.id))||{};return {'رقم القيد':s.enrollment_number??s.registration_number??s.id,'اسم الطالب':s.name,'الدرجة النهائية':g.grade??'','الحالة':!g.student_id?'في انتظار النتيجة':g.is_absent?'غياب':Number(g.grade)>=Number(round===1?(subject.pass_grade_1??50):(subject.pass_grade_2??50))?'ناجح':'راسب','المادة':subject.name,'الفرع':s.branch||'','المجموعة':examStudentCourseLabel(s),'الدور':round,'الدرجة العظمى':max};});
+  }else{
+    const gradesMap=new Map((allGradesOverviewData||[]).map(g=>[String(g.student_id)+'::'+String(g.subject_id),g]));
+    const eligible=round===1?students:students.filter(s=>{const g=gradesMap.get(String(s.id)+'::'+String(subject.id));return g?.grade_1_source==='electronic'&&(String(g.grade_1_note||'').trim()==='غياب'||(g.grade_1!=null&&Number(g.grade_1)<Number(subject.pass_grade_1??subject.min_pass??25)));});
+    rows=eligible.map(s=>{const g=gradesMap.get(String(s.id)+'::'+String(subject.id))||{};const field=round===1?'grade_1':'grade_2';const value=g[field+'_source']==='electronic'?(g[field]??''):'';return {'رقم القيد':s.enrollment_number??s.registration_number??s.id,'اسم الطالب':s.name,'الدرجة النهائية':value,'الحالة':value===''?'في انتظار النتيجة':Number(value)>=Number(round===1?(subject.pass_grade_1??25):(subject.pass_grade_2??25))?'ناجح':'راسب','المادة':subject.name,'الفرع':s.branch||'','المجموعة':examStudentCourseLabel(s),'الدور':round,'الدرجة العظمى':max};});
+  }
+  const ws=XLSX.utils.json_to_sheet(rows);ws['!cols']=[{wch:16},{wch:30},{wch:18},{wch:20},{wch:24},{wch:18},{wch:28},{wch:10},{wch:16}];
   const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'درجات المادة');
   const safe=(x)=>String(x||'كل').replace(/[\\/:*?"<>|]/g,'-');
   XLSX.writeFile(wb,'درجات_'+safe(subject.name)+'_'+safe(branch)+'_'+safe(course)+'_الدور'+round+'.xlsx');
