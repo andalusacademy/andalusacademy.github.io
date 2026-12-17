@@ -12950,7 +12950,7 @@ function setExamGradesRound(round) {
   const sel = document.getElementById('eg-filter-round');
   if (sel) sel.value = String(examGradesRound);
   if (getExamGradesMode() === 'paper') loadPaperExamGrades().then(renderExamGradesOverview);
-  else renderExamGradesOverview();
+  else loadLegacyExamGradeAttempts().then(renderExamGradesOverview);
   if (examGradesActiveView === 'transfer') loadTransferLedger();
 }
 function setExamGradesView(view) {
@@ -13015,15 +13015,18 @@ async function setExamGradesMode(mode) {
   const type=document.getElementById('eg-type-chip');if(type)type.textContent=selected==='paper'?'ورقي':'إلكتروني';
   refreshExamGradesSubjectOptions();
   if(selected==='paper') await loadPaperExamGrades();
+  else await loadLegacyExamGradeAttempts();
   renderExamGradesOverview();
 }
 function exportSelectedSubjectGradesPdf(){window.print();}
 async function handleExamGradesSubjectChange() {
   if(getExamGradesMode()==='paper') await loadPaperExamGrades();
+  else await loadLegacyExamGradeAttempts();
   renderExamGradesOverview();
 }
 let paperExamGradesData = [];
 let paperFirstRoundGradesData = [];
+let legacyExamGradeAttempts = [];
 let selectedExamGradesDate = '';
 function setExamGradesDate(value){
   selectedExamGradesDate=String(value||'');
@@ -13038,12 +13041,44 @@ function syncExamGradesDateFromRows(rows){
   const display=document.getElementById('eg-exam-date');
   if(display)display.textContent=selectedExamGradesDate?new Date(selectedExamGradesDate+'T00:00:00').toLocaleDateString('ar-EG'):'اختار التاريخ';
 }
+async function loadLegacyExamGradeAttempts() {
+  const subjectId=document.getElementById('eg-filter-subject')?.value||'';
+  const mode=getExamGradesMode();
+  if(!subjectId){legacyExamGradeAttempts=[];return;}
+  const {data,error}=await sb.from('exam_grade_attempts').select('student_id,subject_id,exam_type,exam_round,attempt_number,score,max_score,note,recorded_at').eq('subject_id',subjectId).eq('exam_type',mode).in('exam_round',[1,2]).not('score','is',null).gt('max_score',0).order('attempt_number',{ascending:true}).order('recorded_at',{ascending:true});
+  if(error){console.warn('تعذر تحميل محاولات الدرجات القديمة:',error);legacyExamGradeAttempts=[];return;}
+  legacyExamGradeAttempts=Array.isArray(data)?data:[];
+}
+function getLegacyAttemptBest(round,subject) {
+  const max=Number(round===1?(subject?.max_grade_1??100):(subject?.max_grade_2??subject?.max_grade_1??100));
+  const best=new Map();
+  (legacyExamGradeAttempts||[]).filter(a=>Number(a.exam_round)===Number(round)&&Number(a.max_score)>0&&a.score!=null).forEach(a=>{
+    const score=Math.max(0,Math.min(max,Number(a.score)/Number(a.max_score)*max));
+    const key=String(a.student_id),old=best.get(key);
+    if(!old||score>old.grade)best.set(key,{student_id:key,subject_id:String(a.subject_id),grade:Math.round(score*100)/100,is_absent:false,_legacySource:'attempts',note:a.note||'',max_grade:max});
+  });
+  return best;
+}
+function getMergedPaperExamRows(round) {
+  const subjectId=String(document.getElementById('eg-filter-subject')?.value||'');
+  const subject=(allSubjects||[]).find(x=>String(x.id)===subjectId);
+  const base=Number(round)===Number(examGradesRound)?paperExamGradesData:paperFirstRoundGradesData;
+  const map=new Map((base||[]).map(r=>[String(r.student_id),r]));
+  const field=Number(round)===1?'grade_1':'grade_2';
+  (allGradesOverviewData||[]).filter(g=>String(g.subject_id)===subjectId&&g[field+'_source']==='paper'&&g[field]!=null).forEach(g=>{
+    const key=String(g.student_id);if(map.has(key))return;
+    map.set(key,{student_id:key,subject_id:subjectId,exam_round:Number(round),grade:Number(g[field]),is_absent:Number(round)===1&&String(g.grade_1_note||'').trim()==='غياب',exam_date:null,_legacySource:'grades',note:g[field+'_note']||''});
+  });
+  getLegacyAttemptBest(Number(round),subject).forEach((r,key)=>{if(!map.has(key))map.set(key,{...r,exam_round:Number(round)});});
+  return [...map.values()];
+}
 async function loadPaperExamGrades() {
   const subjectId=document.getElementById('eg-filter-subject')?.value||'';
-  if(!subjectId){paperExamGradesData=[];paperFirstRoundGradesData=[];return;}
+  if(!subjectId){paperExamGradesData=[];paperFirstRoundGradesData=[];legacyExamGradeAttempts=[];return;}
   const {data,error}=await sb.rpc('get_paper_exam_results',{p_subject_id:subjectId,p_exam_round:examGradesRound});
   if(error){showToast('تعذر تحميل الرصد الورقي: '+error.message,'error');paperExamGradesData=[];return;}
   paperExamGradesData=Array.isArray(data)?data:[];
+  await loadLegacyExamGradeAttempts();
   syncExamGradesDateFromRows(paperExamGradesData);
   if(examGradesRound===2){
     const first=await sb.rpc('get_paper_exam_results',{p_subject_id:subjectId,p_exam_round:1});
@@ -13062,11 +13097,13 @@ function renderPaperExamGradesOverview() {
   const search=String(document.getElementById('eg-search-student')?.value||'').trim().toLocaleLowerCase('ar');
   const subject=(allSubjects||[]).find(x=>String(x.id)===String(document.getElementById('eg-filter-subject')?.value||''));
   const pass=Number(subject?(examGradesRound===1?(subject.pass_grade_1??subject.min_pass??50):(subject.pass_grade_2??subject.min_pass??50)):50);
-  const currentMap=new Map((paperExamGradesData||[]).map(r=>[String(r.student_id),r]));
+  const mergedCurrentRows=getMergedPaperExamRows(examGradesRound);
+  const mergedFirstRows=getMergedPaperExamRows(1);
+  const currentMap=new Map(mergedCurrentRows.map(r=>[String(r.student_id),r]));
   let eligibleIds;
   if(examGradesRound===2){
-    eligibleIds=new Set((paperFirstRoundGradesData||[]).filter(r=>Boolean(r.is_absent)||Number(r.grade??0)<Number(subject?.pass_grade_1??subject?.min_pass??50)).map(r=>String(r.student_id)));
-  }else eligibleIds=new Set((paperExamGradesData||[]).map(r=>String(r.student_id)));
+    eligibleIds=new Set(mergedFirstRows.filter(r=>Boolean(r.is_absent)||Number(r.grade??0)<Number(subject?.pass_grade_1??subject?.min_pass??50)).map(r=>String(r.student_id)));
+  }else eligibleIds=new Set(mergedCurrentRows.map(r=>String(r.student_id)));
   const students=(allStudents||[]).filter(s=>{
     if(branch&&s.branch!==branch)return false;
     if(course&&examStudentCourseLabel(s)!==course)return false;
@@ -13093,7 +13130,8 @@ function renderPaperExamGradesOverview() {
     const grade=r?(r.is_absent?0:Number(r.grade||0)):'';
     const state=!r?'<span class="eg-status-pill eg-status-pending">في انتظار النتيجة ⟳</span>':r.is_absent?'<span class="eg-status-pill eg-status-fail">راسب (غياب) ✖</span>':Number(r.grade)>=pass?'<span class="eg-status-pill eg-status-pass">ناجح ✔</span>':'<span class="eg-status-pill eg-status-fail">راسب ✖</span>';
     const detail=' <button class="btn btn-outline btn-sm" onclick="openProfile(\''+String(s.id)+'\')">عرض التفاصيل ◉</button>';
-    return '<tr><td>'+(i+1)+'</td><td style="text-align:right;min-width:190px"><strong>'+escapeHtml(s.name||'')+'</strong></td><td>'+escapeHtml(s.enrollment_number??s.registration_number??s.id)+'</td><td><input class="paper-grade-input" data-student="'+escapeHtml(s.id)+'" type="number" min="0" max="'+Number(subject?.max_grade_2??subject?.max_grade_1??100)+'" step="0.5" value="'+grade+'" '+(r?.is_absent?'disabled':'')+' style="width:95px;padding:8px;border:1px solid #cbd7e6;border-radius:8px;text-align:center;font-weight:900"></td><td>'+state+'</td><td>'+(examGradesRound===2?'منقول للدور الثاني':r?.is_absent?'غياب':'—')+'</td><td>'+detail+'</td></tr>';
+    const legacy=r?._legacySource||'';
+    return '<tr><td>'+(i+1)+'</td><td style="text-align:right;min-width:190px"><strong>'+escapeHtml(s.name||'')+'</strong></td><td>'+escapeHtml(s.enrollment_number??s.registration_number??s.id)+'</td><td><input class="paper-grade-input" data-student="'+escapeHtml(s.id)+'" data-legacy="'+escapeHtml(legacy)+'" oninput="if(this.dataset.legacy)this.dataset.changed=\'1\'" type="number" min="0" max="'+Number(subject?.max_grade_2??subject?.max_grade_1??100)+'" step="0.5" value="'+grade+'" '+(r?.is_absent?'disabled':'')+' style="width:95px;padding:8px;border:1px solid #cbd7e6;border-radius:8px;text-align:center;font-weight:900"></td><td>'+state+'</td><td>'+(legacy?'درجة تاريخية — '+(legacy==='attempts'?'سجل المحاولات':'جدول الدرجات'):(examGradesRound===2?'منقول للدور الثاني':r?.is_absent?'غياب':'—'))+'</td><td>'+detail+'</td></tr>';
   }).join('');
   table.innerHTML='<thead><tr><th>م</th><th>اسم الطالب</th><th>رقم القيد</th><th>الدرجة</th><th>الحالة</th><th>ملاحظات</th><th>التفاصيل</th></tr></thead><tbody>'+(html||'<tr><td colspan="7" style="padding:24px;text-align:center">لا توجد نتائج مطابقة.</td></tr>')+'</tbody>';
   const save=document.querySelector('button[onclick="saveExamGradesByMode()"]');if(save){save.style.display='inline-flex';save.textContent='💾 حفظ الدرجات';}
@@ -13108,6 +13146,7 @@ function renderPaperExamGradesOverview() {
   const rows=[],expected=[];let invalid=0;
   inputs.forEach(input=>{
     const studentId=String(input.dataset.student||'');
+    if(input.dataset.legacy&&input.dataset.changed!=='1')return;
     const absent=document.querySelector('.paper-absent-input[data-student="'+studentId+'"]')?.checked===true;
     const raw=String(input.value??'').trim();
     if(raw===''&&!absent)return;
@@ -13181,7 +13220,16 @@ function getExamGradeRows() {
   const branch = document.getElementById('eg-filter-branch')?.value || '';
   const course = document.getElementById('eg-filter-program')?.value || '';
   const search = String(document.getElementById('eg-search-student')?.value || '').trim().toLocaleLowerCase('ar');
-  const gradesMap = new Map((allGradesOverviewData || []).map(g => [String(g.student_id)+'::'+String(g.subject_id),g]));
+  const gradesMap = new Map((allGradesOverviewData || []).map(g => [String(g.student_id)+'::'+String(g.subject_id),{...g}]));
+  const selectedSubjectId=String(document.getElementById('eg-filter-subject')?.value||'');
+  const selectedSubject=(allSubjects||[]).find(x=>String(x.id)===selectedSubjectId);
+  if(getExamGradesMode()==='electronic'&&selectedSubjectId){
+    [1,2].forEach(rnd=>getLegacyAttemptBest(rnd,selectedSubject).forEach((legacy,sid)=>{
+      const key=String(sid)+'::'+selectedSubjectId,old=gradesMap.get(key)||{student_id:String(sid),subject_id:selectedSubjectId};
+      const field=rnd===1?'grade_1':'grade_2';
+      if(old[field]==null){old[field]=legacy.grade;old[field+'_source']='electronic';old[field+'_note']='';old[field+'_legacy']=true;gradesMap.set(key,old);}
+    }));
+  }
   const students = (allStudents || []).filter(s => {
     const status = String(s.student_status || 'active').toLowerCase();
     if (['dismissed','final_dismissed','expelled','withdrawn','deleted','inactive','suspended'].includes(status) || s.deleted_at || s.dismissed_at) return false;
@@ -13219,6 +13267,7 @@ async function loadExamGradesOverview() {
   }
   refreshExamGradesSubjectOptions();
   if(getExamGradesMode()==='paper') await loadPaperExamGrades();
+  else await loadLegacyExamGradeAttempts();
   renderExamGradesOverview();
 }
 function renderExamGradesOverview() {
