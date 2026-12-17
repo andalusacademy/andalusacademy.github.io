@@ -56,7 +56,7 @@
   }
 
   function activeStudents() {
-    const list = Array.isArray(window.allStudents) ? window.allStudents : [];
+    const list = typeof allStudents !== 'undefined' && Array.isArray(allStudents) ? allStudents : (Array.isArray(window.allStudents) ? window.allStudents : []);
     return list.filter(s => !['dismissed','final_dismissed','expelled','withdrawn','deleted','inactive','suspended'].includes(String(s.student_status || 'active').toLowerCase()) && !s.deleted_at && !s.dismissed_at);
   }
 
@@ -145,7 +145,7 @@
     $('#erc-print').addEventListener('click',()=>window.print());
     $('#erc-export').addEventListener('click',()=>{if(typeof exportSelectedSubjectGrades==='function')exportSelectedSubjectGrades();else alert('تصدير النتائج غير متاح حاليًا.');});
     $('#erc-refresh').addEventListener('click',()=>{if(typeof loadExamGradesOverview==='function')loadExamGradesOverview();setTimeout(refreshStats,500);});
-    const observer=new MutationObserver(()=>{syncModes();refreshStats();});
+    const observer=new MutationObserver(()=>{if(page.firstElementChild!==shell)page.insertBefore(shell,page.firstChild);syncModes();refreshStats();});
     observer.observe(page,{subtree:true,childList:true,characterData:true});
     syncModes();refreshStats();
     mounted=true;
