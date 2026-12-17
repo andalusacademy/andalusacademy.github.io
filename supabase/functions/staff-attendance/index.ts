@@ -279,8 +279,13 @@ Deno.serve(async (req: Request) => {
         throw new Error(`دقة GPS الحالية ${Math.round(accuracy)}م؛ المطلوب ${cfg.max_accuracy_m}م أو أفضل. حاول من مكان مفتوح.`);
       }
       const distance = distanceMeters(lat, lng, cfg.latitude, cfg.longitude);
-      if (distance > cfg.radius_m) {
-        throw new Error(`أنت خارج نطاق الحضور المسموح. المسافة التقريبية ${Math.round(distance)}م، والنطاق ${cfg.radius_m}م.`);
+      // GPS coordinates have an uncertainty radius. Apply a small capped tolerance
+      // to avoid rejecting staff who are inside the branch due to iPhone GPS drift.
+      // Keep the configured geofence intact and never trust more than 15m of GPS tolerance.
+      const gpsTolerance = Math.min(accuracy * 0.5, 15);
+      const effectiveDistance = Math.max(0, distance - gpsTolerance);
+      if (effectiveDistance > cfg.radius_m) {
+        throw new Error(`الموقع خارج النطاق أو دقته غير كافية. المسافة المقاسة ${Math.round(distance)}م، هامش GPS ${Math.round(gpsTolerance)}م، والنطاق ${cfg.radius_m}م. حاول قرب المدخل أو في مكان مفتوح.`);
       }
       const workDate = cairoDate();
       const { data: existing, error: se } = await admin.from("staff_attendance_sessions")
