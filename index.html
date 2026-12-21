@@ -4160,7 +4160,7 @@ async function loadStudentCard(studentId) {
 
   const initial = (student.name || '؟').charAt(0).toUpperCase();
   const avatarHtml = student.photo_url
-    ? `<img src="${escapeHtml(student.photo_url)}" class="sc-avatar" alt="">`
+    ? `<img src="${escapeHtml(student.photo_url)}" class="sc-avatar" alt="" loading="lazy" decoding="async">`
     : `<div class="sc-avatar-fallback">${escapeHtml(initial)}</div>`;
 
   box.innerHTML = `
@@ -4324,7 +4324,7 @@ async function renderParentPortalDashboard() {
 
   const initial = (student.name || '؟').charAt(0).toUpperCase();
   const avatarHtml = student.photo_url
-    ? `<img src="${escapeHtml(student.photo_url)}" class="sc-avatar" alt="">`
+    ? `<img src="${escapeHtml(student.photo_url)}" class="sc-avatar" alt="" loading="lazy" decoding="async">`
     : `<div class="sc-avatar-fallback">${escapeHtml(initial)}</div>`;
 
   const fmt = d => d ? new Date(d).toLocaleDateString('ar-EG') : '—';
@@ -6751,7 +6751,7 @@ function renderStudents(list) {
   const data = isCapped ? fullData.slice(0, STUDENTS_RENDER_CAP) : fullData;
   tbody.innerHTML = data.map(s => {
     const photoHtml = s.photo_url
-      ? `<img src="${escapeHtml(s.photo_url)}" alt="" style="width:36px;height:36px;border-radius:50%;object-fit:cover;border:2px solid var(--gold);">`
+      ? `<img src="${escapeHtml(s.photo_url)}" alt="" loading="lazy" decoding="async" style="width:36px;height:36px;border-radius:50%;object-fit:cover;border:2px solid var(--gold);">`
       : `<div style="width:36px;height:36px;border-radius:50%;background:#e0e7ff;display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:700;color:#3730a3;">${escapeHtml(s.name.charAt(0))}</div>`;
     const waGuardian = s.guardian_phone
       ? `<a class="wa-btn" href="${waLink(s.guardian_phone, 'السلام عليكم، رسالة من ${SYSTEM_NAME} بخصوص المتدرب/ة ' + s.name)}" target="_blank" rel="noopener" onclick="event.stopPropagation()">📱 ولي الأمر</a>`
@@ -10606,7 +10606,7 @@ function renderPayments() {
   tbody.innerHTML = filtered.map(s => {
     const { status, totalDue, totalPaid, remaining } = getStudentPayStatus(s);
     const photo = s.photo_url
-      ? `<img src="${escapeHtml(s.photo_url)}" alt="" style="width:32px;height:32px;border-radius:50%;object-fit:cover;border:2px solid var(--gold);">`
+      ? `<img src="${escapeHtml(s.photo_url)}" alt="" loading="lazy" decoding="async" style="width:32px;height:32px;border-radius:50%;object-fit:cover;border:2px solid var(--gold);">`
       : `<div style="width:32px;height:32px;border-radius:50%;background:#e0e7ff;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;color:#3730a3;">${escapeHtml(s.name.charAt(0))}</div>`;
     return `<tr style="cursor:pointer" onclick="openProfileAndFinance('${escapeHtml(s.id)}')">
       <td><div style="display:flex;align-items:center;gap:8px;">${photo}<strong>${escapeHtml(s.name)}</strong></div></td>
