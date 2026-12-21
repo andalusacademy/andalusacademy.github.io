@@ -7638,7 +7638,7 @@ async function openProfile(studentId) {
   if (!s) return;
   const avatarWrap = document.getElementById('prof-avatar-wrap');
   if (s.photo_url) {
-    avatarWrap.innerHTML = `<img src="${escapeHtml(s.photo_url)}?t=${Date.now()}" alt="">`;
+    avatarWrap.innerHTML = `<img src="${escapeHtml(s.photo_url)}" alt="">`;
   } else {
     avatarWrap.innerHTML = `<span id="prof-avatar-letter" style="font-size:30px;font-weight:900;color:var(--gold);">${escapeHtml(s.name.charAt(0))}</span>`;
   }
@@ -7700,12 +7700,12 @@ async function uploadStudentPhoto(input) {
   const { error } = await sb.storage.from('student-photos').upload(path, file, { upsert: true });
   if (error) { showToast('خطأ في رفع الصورة: ' + error.message, 'error'); return; }
   const { data: urlData } = sb.storage.from('student-photos').getPublicUrl(path);
-  const photoUrl = urlData.publicUrl;
-  await sb.from('students').update({ photo_url: urlData.publicUrl }).eq('id', currentProfileId);
+  const photoUrl = `${urlData.publicUrl}?v=${Date.now()}`;
+  await sb.from('students').update({ photo_url: photoUrl }).eq('id', currentProfileId);
   const cached = allStudents.find(x => x.id === currentProfileId);
   if (cached) cached.photo_url = urlData.publicUrl;
   const avatarWrap = document.getElementById('prof-avatar-wrap');
-  avatarWrap.innerHTML = `<img src="${escapeHtml(photoUrl)}?t=${Date.now()}" alt="">`;
+  avatarWrap.innerHTML = `<img src="${escapeHtml(photoUrl)}" alt="">`;
   loadStudents();
   input.value = '';
   showToast('✅ تم رفع الصورة');
