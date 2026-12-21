@@ -7703,7 +7703,7 @@ async function uploadStudentPhoto(input) {
   const photoUrl = `${urlData.publicUrl}?v=${Date.now()}`;
   await sb.from('students').update({ photo_url: photoUrl }).eq('id', currentProfileId);
   const cached = allStudents.find(x => x.id === currentProfileId);
-  if (cached) cached.photo_url = urlData.publicUrl;
+  if (cached) cached.photo_url = photoUrl;
   const avatarWrap = document.getElementById('prof-avatar-wrap');
   avatarWrap.innerHTML = `<img src="${escapeHtml(photoUrl)}" alt="">`;
   loadStudents();
