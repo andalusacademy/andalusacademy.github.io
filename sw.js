@@ -1,10 +1,12 @@
 /* Andalus Academy Service Worker — unified portal cache v67 */
-const CACHE='andalus-v67-portal-assets-sync';
+const CACHE='andalus-v68-photo-cache';
 const ASSETS=['./student-ai-assistant.js?v=20261103-4','./assets/andalus-owner-avatar.svg?v=1','./manifest.json','./student-portal-bootstrap.js?v=4','./student-passkey.js?v=2','./study-summary-receipt-admin.js?v=2','./student-ai-subscriptions-admin-v1.js?v=3','./staff-attendance-entry.js?v=2','./student-portal-services.js?v=3','./academy-video-library.js?v=2'];
 self.addEventListener('install',e=>{e.waitUntil((async()=>{const c=await caches.open(CACHE);await Promise.allSettled(ASSETS.map(async u=>{try{const r=await fetch(u,{cache:'no-store'});if(r.ok)await c.put(u,r)}catch(_){}}));})());self.skipWaiting()});
 self.addEventListener('activate',e=>{e.waitUntil((async()=>{const keys=await caches.keys();await Promise.all(keys.filter(k=>k!==CACHE).map(k=>caches.delete(k)));await self.clients.claim()})())});
 self.addEventListener('fetch',e=>{
  if(e.request.method!=='GET')return;
+ // Let the browser HTTP cache handle public storage files (saves Supabase egress)
+ if(e.request.url.includes('/storage/v1/object/public/'))return;
  e.respondWith((async()=>{
   try{
    const r=await fetch(e.request,{cache:'no-store'});
