@@ -2090,13 +2090,13 @@ input.invalid,select.invalid{border-color:var(--danger);background:#fef2f2;}
                   </select>
                 </div>
                 <div class="form-group2" style="grid-column:span 2;"><label>الموضوع</label><input type="text" id="cl-subject" placeholder="مثال: متابعة تأخر القسط"></div>
-                <button class="btn btn-gold" onclick="saveContactLog()">💾 تسجيل</button>
+                <div style="display:flex;gap:8px;flex-wrap:wrap;"><button class="btn btn-gold" id="cl-save-btn" type="button" onclick="saveContactLog()">💾 تسجيل</button><button class="btn btn-outline" id="cl-cancel-btn" type="button" onclick="cancelContactLogEdit()" style="display:none;">إلغاء التعديل</button></div>
               </div>
               <div style="padding:0 16px 16px;"><textarea id="cl-notes" rows="2" placeholder="ملاحظات إضافية (اختياري)..." style="width:100%;padding:8px;border:1.5px solid var(--border);border-radius:8px;font-family:'Cairo',sans-serif;"></textarea></div>
             </div>
             <div class="card">
               <div class="card-header"><h3>📋 سجل نقاط التواصل السابقة</h3></div>
-              <table><thead><tr><th>التاريخ</th><th>النوع</th><th>الموضوع</th><th>ملاحظات</th><th>المستخدم</th></tr></thead>
+              <table><thead><tr><th>التاريخ</th><th>النوع</th><th>الموضوع</th><th>ملاحظات</th><th>المستخدم</th><th>إجراءات</th></tr></thead>
               <tbody id="contact-log-table"></tbody></table>
             </div>
           </div>
@@ -7917,21 +7917,68 @@ async function saveGrades() {
 /* ============================================================
    CONTACT LOG — سجل نقاط التواصل مع ولي الأمر
    ============================================================ */
-async function loadContactLog() {
-  const tbody = document.getElementById('contact-log-table');
-  tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;padding:16px;color:var(--muted)">جاري التحميل...</td></tr>';
+let editingContactLogId = null;
+
+function cancelContactLogEdit() {
+  editingContactLogId = null;
+  document.getElementById('cl-type').value = 'مكالمة';
   document.getElementById('cl-subject').value = '';
   document.getElementById('cl-notes').value = '';
-  document.getElementById('cl-type').value = 'مكالمة';
+  const saveBtn = document.getElementById('cl-save-btn');
+  if (saveBtn) saveBtn.textContent = '💾 تسجيل';
+  const cancelBtn = document.getElementById('cl-cancel-btn');
+  if (cancelBtn) cancelBtn.style.display = 'none';
+}
 
-  const { data, error } = await sb.from('contact_log').select('*').eq('student_id', currentProfileId).order('created_at', { ascending: false });
+async function editContactLog(id) {
+  if (!currentProfileId) return;
+  const { data, error } = await sb.from('contact_log').select('*').eq('id', id).eq('student_id', String(currentProfileId)).maybeSingle();
+  if (error || !data) {
+    console.error('editContactLog failed:', error);
+    showToast('تعذر تحميل نقطة التواصل للتعديل: ' + (error?.message || 'السجل غير موجود أو لا تملك الصلاحية'), 'error');
+    return;
+  }
+  editingContactLogId = data.id;
+  document.getElementById('cl-type').value = data.contact_type || 'مكالمة';
+  document.getElementById('cl-subject').value = data.subject || '';
+  document.getElementById('cl-notes').value = data.notes || '';
+  const saveBtn = document.getElementById('cl-save-btn');
+  if (saveBtn) saveBtn.textContent = '💾 حفظ التعديلات';
+  const cancelBtn = document.getElementById('cl-cancel-btn');
+  if (cancelBtn) cancelBtn.style.display = 'inline-flex';
+  document.getElementById('cl-type').scrollIntoView({ behavior: 'smooth', block: 'center' });
+}
+
+async function deleteContactLog(id) {
+  if (!currentProfileId || !confirm('هل أنت متأكد من حذف نقطة التواصل هذه؟ لا يمكن التراجع عن الحذف.')) return;
+  try {
+    const { data, error } = await sb.from('contact_log').delete()
+      .eq('id', id).eq('student_id', String(currentProfileId)).select('id').maybeSingle();
+    if (error) throw error;
+    if (!data) throw new Error('لم يتم حذف السجل؛ ربما لا تملك صلاحية الحذف.');
+    try { await logActivity('delete', 'حذف نقطة تواصل من ملف الطالب: ' + currentProfileId); } catch (logError) { console.warn('Contact deleted; activity log failed:', logError); }
+    if (String(editingContactLogId) === String(id)) cancelContactLogEdit();
+    showToast('🗑️ تم حذف نقطة التواصل');
+    await loadContactLog();
+  } catch (e) {
+    console.error('deleteContactLog failed:', e);
+    showToast('❌ تعذر حذف نقطة التواصل: ' + (e?.message || 'خطأ غير معروف'), 'error');
+  }
+}
+
+async function loadContactLog() {
+  const tbody = document.getElementById('contact-log-table');
+  tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;padding:16px;color:var(--muted)">جاري التحميل...</td></tr>';
+  cancelContactLogEdit();
+
+  const { data, error } = await sb.from('contact_log').select('*').eq('student_id', String(currentProfileId)).order('created_at', { ascending: false });
   if (error) {
     console.error('loadContactLog failed:', error);
-    tbody.innerHTML = '<tr><td colspan="5" style="color:#b91c1c;padding:16px">تعذر تحميل سجل التواصل: ' + escapeHtml(error.message) + '</td></tr>';
+    tbody.innerHTML = '<tr><td colspan="6" style="color:#b91c1c;padding:16px">تعذر تحميل سجل التواصل: ' + escapeHtml(error.message) + '</td></tr>';
     return;
   }
   if (!data || !data.length) {
-    tbody.innerHTML = '<tr><td colspan="5"><div class="empty-state"><div class="emoji">📞</div><h4>لا يوجد سجل تواصل بعد</h4></div></td></tr>';
+    tbody.innerHTML = '<tr><td colspan="6"><div class="empty-state"><div class="emoji">📞</div><h4>لا يوجد سجل تواصل بعد</h4></div></td></tr>';
     return;
   }
   const typeIcons = { 'مكالمة': '📞', 'رسالة واتساب': '💬', 'زيارة شخصية': '🚶', 'أخرى': '📌' };
@@ -7943,6 +7990,10 @@ async function loadContactLog() {
       <td><strong style="font-size:13px;">${escapeHtml(c.subject)}</strong></td>
       <td style="font-size:12px;color:var(--muted);">${escapeHtml(c.notes || '—')}</td>
       <td><span class="badge badge-navy">${escapeHtml(c.created_by_name || '—')}</span></td>
+      <td style="white-space:nowrap;">
+        <button class="btn btn-sm btn-outline" type="button" onclick="editContactLog('${escapeHtml(c.id)}')">✏️ تعديل</button>
+        <button class="btn btn-sm btn-danger" type="button" onclick="deleteContactLog('${escapeHtml(c.id)}')">🗑️ حذف</button>
+      </td>
     </tr>`;
   }).join('');
 }
@@ -7952,22 +8003,29 @@ async function saveContactLog() {
   const subject = document.getElementById('cl-subject').value.trim();
   const notes = document.getElementById('cl-notes').value.trim() || null;
   if (!subject) { showToast('⚠️ اكتب موضوع التواصل', 'error'); return; }
-
   if (!currentProfileId) { showToast('افتح ملف الطالب أولاً ثم سجّل التواصل.', 'error'); return; }
   try {
-    const { data, error } = await sb.from('contact_log').insert({
-      student_id: String(currentProfileId), contact_type, subject, notes,
-      created_by: currentAuth?.id || null,
-      created_by_name: currentUser?.full_name || currentUser?.username || currentUser?.name || null
-    }).select('id').single();
-    if (error) throw error;
-    const s = allStudents.find(x => String(x.id) === String(currentProfileId));
-    try { await logActivity('add', 'تسجيل تواصل مع: ' + (s?.name || currentProfileId) + ' — ' + subject); } catch (logError) { console.warn('Contact saved; activity log failed:', logError); }
-    showToast('✅ تم حفظ نقطة التواصل بنجاح');
+    let error;
+    if (editingContactLogId) {
+      ({ error } = await sb.from('contact_log').update({ contact_type, subject, notes })
+        .eq('id', editingContactLogId).eq('student_id', String(currentProfileId)));
+      if (error) throw error;
+      try { await logActivity('edit', 'تعديل نقطة تواصل للطالب: ' + currentProfileId + ' — ' + subject); } catch (logError) { console.warn('Contact updated; activity log failed:', logError); }
+      showToast('✅ تم تحديث نقطة التواصل بنجاح');
+    } else {
+      ({ error } = await sb.from('contact_log').insert({
+        student_id: String(currentProfileId), contact_type, subject, notes,
+        created_by: currentAuth?.id || null,
+        created_by_name: currentUser?.full_name || currentUser?.username || currentUser?.name || null
+      }));
+      if (error) throw error;
+      try { await logActivity('add', 'تسجيل تواصل مع الطالب: ' + currentProfileId + ' — ' + subject); } catch (logError) { console.warn('Contact saved; activity log failed:', logError); }
+      showToast('✅ تم حفظ نقطة التواصل بنجاح');
+    }
     await loadContactLog();
   } catch (e) {
     console.error('saveContactLog failed:', e);
-    showToast('❌ لم يتم حفظ التواصل: ' + (e?.message || 'خطأ غير معروف'), 'error');
+    showToast('❌ لم يتم حفظ نقطة التواصل: ' + (e?.message || 'خطأ غير معروف'), 'error');
   }
 }
 
