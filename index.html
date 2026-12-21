@@ -7925,7 +7925,12 @@ async function loadContactLog() {
   document.getElementById('cl-type').value = 'مكالمة';
 
   const { data, error } = await sb.from('contact_log').select('*').eq('student_id', currentProfileId).order('created_at', { ascending: false });
-  if (error || !data || !data.length) {
+  if (error) {
+    console.error('loadContactLog failed:', error);
+    tbody.innerHTML = '<tr><td colspan="5" style="color:#b91c1c;padding:16px">تعذر تحميل سجل التواصل: ' + escapeHtml(error.message) + '</td></tr>';
+    return;
+  }
+  if (!data || !data.length) {
     tbody.innerHTML = '<tr><td colspan="5"><div class="empty-state"><div class="emoji">📞</div><h4>لا يوجد سجل تواصل بعد</h4></div></td></tr>';
     return;
   }
@@ -7948,24 +7953,36 @@ async function saveContactLog() {
   const notes = document.getElementById('cl-notes').value.trim() || null;
   if (!subject) { showToast('⚠️ اكتب موضوع التواصل', 'error'); return; }
 
-  const { error } = await sb.from('contact_log').insert({
-    student_id: currentProfileId, contact_type, subject, notes,
-    created_by: source.created_by || null,
-    created_by_name: currentUser?.full_name || currentUser?.username || null
-  });
-  if (error) { showToast('❌ خطأ في الحفظ: ' + error.message, 'error'); return; }
-
-  const s = allStudents.find(x => x.id === currentProfileId);
-  await logActivity('add', 'تسجيل تواصل مع: ' + (s?.name || currentProfileId) + ' — ' + subject);
-  showToast('✅ تم تسجيل نقطة التواصل');
-  loadContactLog();
+  if (!currentProfileId) { showToast('افتح ملف الطالب أولاً ثم سجّل التواصل.', 'error'); return; }
+  try {
+    const { data, error } = await sb.from('contact_log').insert({
+      student_id: String(currentProfileId), contact_type, subject, notes,
+      created_by: currentAuth?.id || null,
+      created_by_name: currentUser?.full_name || currentUser?.username || currentUser?.name || null
+    }).select('id').single();
+    if (error) throw error;
+    const s = allStudents.find(x => String(x.id) === String(currentProfileId));
+    try { await logActivity('add', 'تسجيل تواصل مع: ' + (s?.name || currentProfileId) + ' — ' + subject); } catch (logError) { console.warn('Contact saved; activity log failed:', logError); }
+    showToast('✅ تم حفظ نقطة التواصل بنجاح');
+    await loadContactLog();
+  } catch (e) {
+    console.error('saveContactLog failed:', e);
+    showToast('❌ لم يتم حفظ التواصل: ' + (e?.message || 'خطأ غير معروف'), 'error');
+  }
 }
 
 async function loadProcedures() {
-  const { data } = await sb.from('procedures').select('*').eq('student_id', currentProfileId).order('created_at', { ascending: false });
   const container = document.getElementById('procedures-list');
+  if (!container) return;
+  container.innerHTML = '<div style="padding:16px;text-align:center;color:var(--muted)">جاري تحميل الإجراءات...</div>';
+  const { data, error } = await sb.from('procedures').select('*').eq('student_id', currentProfileId).order('created_at', { ascending: false });
+  if (error) {
+    console.error('loadProcedures failed:', error);
+    container.innerHTML = '<div style="padding:16px;color:#b91c1c">تعذر تحميل الإجراءات: ' + escapeHtml(error.message) + '</div>';
+    return;
+  }
   if (!data || !data.length) {
-    container.innerHTML = '<div class="empty-state"><div class="emoji">📋</div><h4>لا توجد إجراءات</h4></div>';
+    container.innerHTML = '<div class="empty-state"><div class="emoji">📋</div><h4>لا توجد إجراءات مسجلة</h4></div>';
     return;
   }
   const typeColors = { 'تأخر_مصاريف': 'badge-warning', 'استدعاء': 'badge-navy', 'فصل': 'badge-danger', 'فصل تجريبي': 'badge-gray', 'إنذار': 'badge-danger', 'أخرى': 'badge-gray' };
@@ -8062,22 +8079,29 @@ function procedureMessage(studentName, proc) {
 async function saveProcedure() {
   const details = document.getElementById('proc-details').value.trim();
   if (!details) { showToast('أدخل تفاصيل الإجراء', 'error'); return; }
+  if (!currentProfileId) { showToast('افتح ملف الطالب أولاً ثم أضف الإجراء.', 'error'); return; }
   const proc = {
-    student_id: currentProfileId,
+    student_id: String(currentProfileId),
     type: document.getElementById('proc-type').value,
     reference_number: document.getElementById('proc-ref').value.trim() || null,
     date: document.getElementById('proc-date').value,
     details,
     result: document.getElementById('proc-result').value.trim() || null,
-    created_by: currentAuth.id
+    created_by: currentAuth?.id || null
   };
-  const { error } = await sb.from('procedures').insert(proc);
-  if (error) { showToast('❌ خطأ في الحفظ: ' + error.message, 'error'); return; }
-  const s = allStudents.find(x => x.id === currentProfileId);
-  await logActivity('add', 'إضافة إجراء للطالب: ' + (s?.name || currentProfileId) + ' — ' + proc.type);
-  closeModal('modal-procedure');
-  loadProcedures();
-  showToast('✅ تم إضافة الإجراء');
+  try {
+    const { error } = await sb.from('procedures').insert(proc);
+    if (error) throw error;
+    const s = allStudents.find(x => String(x.id) === String(currentProfileId));
+    try { await logActivity('add', 'إضافة إجراء للطالب: ' + (s?.name || currentProfileId) + ' — ' + proc.type); } catch (logError) { console.warn('Procedure saved; activity log failed:', logError); }
+    closeModal('modal-procedure');
+    await loadProcedures();
+    showToast('✅ تم حفظ الإجراء بنجاح');
+  } catch (e) {
+    console.error('saveProcedure failed:', e);
+    showToast('❌ لم يتم حفظ الإجراء: ' + (e?.message || 'خطأ غير معروف'), 'error');
+    return;
+  }
   // 📱 إرسال رسالة واتساب تلقائية لولي الأمر بتفاصيل الإجراء
   if (s?.guardian_phone) {
     const link = waLink(s.guardian_phone, procedureMessage(s.name, proc));
