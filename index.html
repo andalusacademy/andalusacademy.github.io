@@ -1099,6 +1099,26 @@ input.invalid,select.invalid{border-color:var(--danger);background:#fef2f2;}
                 <div style="height:8px;background:#e2e8f0;border-radius:20px;overflow:hidden;margin-top:8px;"><div id="and-backup-progress-bar" style="height:100%;width:0%;background:#2563eb;transition:width .2s"></div></div>
               </div>
               <div id="and-backup-result" style="line-height:1.9;color:var(--muted);"></div>
+              <div style="border:1px solid #bbf7d0;background:#f0fdf4;border-radius:12px;padding:16px;display:grid;gap:10px;">
+                <div>
+                  <b style="color:#166534;font-size:15px;">📊 نسخة Excel التفاعلية — ملف لكل طالب</b>
+                  <div style="font-size:12px;color:#166534;line-height:1.9;margin-top:5px;">
+                    تنشئ دليلًا للطلاب قابلًا للنقر، وورقة تفصيلية مستقلة لكل طالب، بالإضافة إلى أوراق منفصلة لجميع جداول البيانات الموجودة في فهرس النسخة الاحتياطية. تشمل السجلات القديمة والمحذوفة والمفصولة.
+                  </div>
+                </div>
+                <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
+                  <button class="btn btn-success" id="and-excel-create" onclick="createStudentSystemExcelBackup()">📥 تصدير نسخة Excel التفاعلية</button>
+                  <span style="font-size:11px;color:#475569;">قراءة فقط — لا يتم تعديل بيانات النظام</span>
+                </div>
+                <div id="and-excel-progress" style="display:none;border:1px solid #bbf7d0;border-radius:9px;padding:10px;background:#fff;line-height:1.8;">
+                  <div id="and-excel-progress-text">جاري التجهيز...</div>
+                  <div style="height:8px;background:#dcfce7;border-radius:20px;overflow:hidden;margin-top:7px;"><div id="and-excel-progress-bar" style="height:100%;width:0%;background:#16a34a;transition:width .2s;"></div></div>
+                </div>
+                <div id="and-excel-result" style="font-size:12px;line-height:1.9;color:#475569;"></div>
+                <div style="font-size:11px;color:#92400e;background:#fff7ed;border-radius:8px;padding:9px;line-height:1.8;">
+                  تنبيه: ملف Excel يحتوي على بيانات شخصية ومالية ويجب حفظه بأمان. كلمات المرور ومفاتيح الدخول والرموز السرية تُحجب. الملفات المرفقة نفسها تظل ضمن النسخة المشفرة .andbackup.
+                </div>
+              </div>
               <div style="background:#fff7ed;border:1px solid #fed7aa;border-radius:12px;padding:14px;line-height:1.9;color:#9a3412;">
                 <b>تنبيه مهم بشأن الاستعادة:</b>
                 المتاح الآن: فحص كلمة المرور وسلامة الملف واكتمال بيانات الجداول وملفات التخزين ومقارنة أسماء الجداول مع المشروع الحالي. هذه معاينة توافق للقراءة فقط وليست استعادة. لم يتم تفعيل الاستعادة الفعلية؛ لأنها تحتاج نسخة SQL قابلة لإعادة إنشاء المخطط واختبارًا على مشروع منفصل قبل السماح باستبدال بيانات الإنتاج. لا تُحفظ كلمات المرور أو مفاتيح الخدمات أو الجلسات داخل النسخة.
@@ -18264,6 +18284,7 @@ async function changeStudySummaryQuestion(delta){
 <script src="./rafiq-alandalus.js?v=5"></script>
 <script src="./cohort-payment-followup.js?v=5"></script>
 <script src="./andalus-admin-voice-assistant.js?v=1"></script>
+<script src="./student-profile-excel-export.js?v=1"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 </body>
 </html>
