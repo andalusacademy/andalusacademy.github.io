@@ -62,7 +62,7 @@
   }
 
   function uniqueSheetName(raw, used) {
-    let name = String(raw || 'بيانات').replace(/[\\/?*[\]:]/g, ' ').trim().slice(0, 31) || 'بيانات';
+    let name = String(raw || 'بيانات').replace(/[\\\/?*\[\]:]/g, ' ').trim().slice(0, 31) || 'بيانات';
     let candidate = name, n = 2;
     while (used.has(candidate)) {
       const suffix = '_' + n++;
