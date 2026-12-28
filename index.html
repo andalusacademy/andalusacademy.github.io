@@ -8927,6 +8927,7 @@ async function createAndalusBackup() {
   try {
     andalusBackupProgress('جاري قراءة فهرس النسخة...', 2);
     const manifest = await andalusBackupRequest({ action: 'manifest' });
+    const backupTables = [...(manifest.tables || []), ...(manifest.private_tables || [])];
     andalusBackupProgress('جاري حفظ مخطط قاعدة البيانات وسياسات الحماية...', 4);
     const schemaResult = await andalusBackupRequest({ action: 'schema-manifest' });
     if (!schemaResult?.schema || !Array.isArray(schemaResult.schema.tables)) throw new Error('تعذر الحصول على مخطط قاعدة البيانات؛ أوقفت النسخ حتى لا تكون ناقصة.');
@@ -8942,8 +8943,8 @@ async function createAndalusBackup() {
     zip.file('manifest.json', JSON.stringify({ ...manifest, product: 'أكاديمية الأندلس', app_backup_scope: 'public database records, schema metadata (columns, constraints, indexes, views, policies, triggers, routines and extensions), storage objects, auth user metadata', restore_status: 'inspection_only_until_restore_validation' }, null, 2));
     zip.file('schema/structure.json', JSON.stringify(schemaResult.schema));
 
-    for (let i = 0; i < manifest.tables.length; i++) {
-      const table = manifest.tables[i];
+    for (let i = 0; i < backupTables.length; i++) {
+      const table = backupTables[i];
       let offset = 0, allRows = [], done = false;
       while (!done) {
         const chunk = await andalusBackupRequest({ action: 'table', table, offset, limit: 500 });
@@ -8952,7 +8953,7 @@ async function createAndalusBackup() {
         offset += 500;
       }
       zip.file('database/' + table + '.json', JSON.stringify(allRows));
-      andalusBackupProgress('تم حفظ جدول ' + table + ' (' + allRows.length + ' سجل)', 5 + Math.round(((i + 1) / manifest.tables.length) * 48));
+      andalusBackupProgress('تم حفظ جدول ' + table + ' (' + allRows.length + ' سجل)', 5 + Math.round(((i + 1) / backupTables.length) * 48));
     }
 
     let authUsers = [], authPage = 1, authDone = false;
@@ -8989,7 +8990,7 @@ async function createAndalusBackup() {
     link.download = 'Andalus-Full-Backup-' + new Date().toISOString().replace(/[:.]/g, '-') + '.andbackup';
     document.body.appendChild(link); link.click(); link.remove(); URL.revokeObjectURL(url);
     andalusBackupProgress('اكتمل إنشاء الملف المشفّر.', 100);
-    if (resultBox) resultBox.innerHTML = '<b style="color:#15803d">تم إنشاء النسخة الاحتياطية بنجاح.</b><br>الجداول: ' + manifest.tables.length + ' — ملفات التخزين: ' + files.length + ' — حسابات الدخول: ' + authUsers.length + '<br>احتفظ بكلمة المرور في مكان آمن؛ لا يمكن فتح الملف بدونها.';
+    if (resultBox) resultBox.innerHTML = '<b style="color:#15803d">تم إنشاء النسخة الاحتياطية بنجاح.</b><br>الجداول: ' + backupTables.length + ' — ملفات التخزين: ' + files.length + ' — حسابات الدخول: ' + authUsers.length + '<br>احتفظ بكلمة المرور في مكان آمن؛ لا يمكن فتح الملف بدونها.';
     showToast('تم إنشاء النسخة الاحتياطية المشفّرة.', 'success');
   } catch (error) {
     console.error('Andalus backup error:', error);
@@ -9022,11 +9023,12 @@ async function inspectAndalusBackup(file) {
     if (manifest.format !== 'ANDALUS_BACKUP' || manifest.format_version !== 1) throw new Error('إصدار النسخة غير مدعوم.');
     if (!Array.isArray(manifest.tables) || !manifest.tables.length) throw new Error('قائمة الجداول غير موجودة في فهرس النسخة.');
     const schema = await readJson('schema/structure.json');
-    if (!Array.isArray(schema.tables) || schema.tables.length !== manifest.tables.length) throw new Error('عدد جداول وصف البنية لا يطابق فهرس النسخة.');
+    if (!Array.isArray(schema.tables) || schema.tables.length !== (manifest.tables || []).length) throw new Error('عدد جداول وصف البنية لا يطابق فهرس النسخة.');
     const tableNames = new Set();
     let totalRows = 0;
-    for (const table of manifest.tables) {
-      if (typeof table !== 'string' || !/^[a-zA-Z0-9_]+$/.test(table) || tableNames.has(table)) throw new Error('اسم جدول غير صالح أو مكرر في الفهرس.');
+    const backupTables = [...(manifest.tables || []), ...(manifest.private_tables || [])];
+    for (const table of backupTables) {
+      if (typeof table !== 'string' || !/^[a-zA-Z0-9_.]+$/.test(table) || tableNames.has(table)) throw new Error('اسم جدول غير صالح أو مكرر في الفهرس.');
       tableNames.add(table);
       const rows = await readJson('database/' + table + '.json');
       if (!Array.isArray(rows)) throw new Error('بيانات الجدول ليست قائمة سجلات: ' + table);
@@ -9048,16 +9050,17 @@ async function inspectAndalusBackup(file) {
 
     // Live compatibility check only: this call reads current metadata and never writes data.
     const liveManifest = await andalusBackupRequest({ action: 'manifest' });
-    const liveTables = new Set(liveManifest.tables || []);
-    const missingLive = manifest.tables.filter(t => !liveTables.has(t));
-    const extraLive = (liveManifest.tables || []).filter(t => !tableNames.has(t));
+    const liveTableList = [...(liveManifest.tables || []), ...(liveManifest.private_tables || [])];
+    const liveTables = new Set(liveTableList);
+    const missingLive = backupTables.filter(t => !liveTables.has(t));
+    const extraLive = liveTableList.filter(t => !tableNames.has(t));
     const exactTableMatch = missingLive.length === 0 && extraLive.length === 0;
     const box = document.getElementById('and-backup-result');
     const fmt = n => Number(n || 0).toLocaleString('en-US');
     if (box) box.innerHTML =
       '<b style="color:#15803d">اجتاز الملف فحص التشفير واكتمال الملفات.</b><br>' +
       'تاريخ النسخة: ' + new Date(manifest.created_at).toLocaleString('ar-EG') + '<br>' +
-      'الجداول: ' + fmt(manifest.tables.length) + ' — إجمالي السجلات: ' + fmt(totalRows) + '<br>' +
+      'الجداول: ' + fmt(backupTables.length) + ' — إجمالي السجلات: ' + fmt(totalRows) + '<br>' +
       'ملفات التخزين: ' + fmt(storageIndex.length) + ' — حجم الملفات قبل الضغط: ' + fmt(storageBytes) + ' بايت<br>' +
       'حسابات الدخول (بيانات تعريف فقط): ' + fmt(auth.users.length) + '<br>' +
       'مطابقة أسماء الجداول مع المشروع الحالي: ' + (exactTableMatch ? '<b style="color:#15803d">مطابقة</b>' : '<b style="color:#b91c1c">غير مطابقة</b>') +
@@ -9132,11 +9135,12 @@ async function createStudentSystemExcelBackup() {
   try {
     update('جاري الاتصال الآمن وقراءة فهرس الجداول...', 2);
     const manifest = await andalusBackupRequest({ action: 'manifest' });
-    if (!Array.isArray(manifest.tables) || !manifest.tables.includes('students')) throw new Error('فهرس النسخة لا يحتوي على جدول الطلاب؛ تم إيقاف التصدير لحماية اكتمال النسخة.');
+    const backupTables = [...(manifest.tables || []), ...(manifest.private_tables || [])];
+    if (!backupTables.includes('students')) throw new Error('فهرس النسخة لا يحتوي على جدول الطلاب؛ تم إيقاف التصدير لحماية اكتمال النسخة.');
     const allData = {};
     let totalRows = 0;
-    for (let i = 0; i < manifest.tables.length; i++) {
-      const table = manifest.tables[i];
+    for (let i = 0; i < backupTables.length; i++) {
+      const table = backupTables[i];
       let offset = 0, rows = [], done = false;
       while (!done) {
         const chunk = await andalusBackupRequest({ action: 'table', table, offset, limit: 500 });
@@ -9148,7 +9152,7 @@ async function createStudentSystemExcelBackup() {
       }
       allData[table] = rows;
       totalRows += rows.length;
-      update('تمت قراءة ' + table + ' — ' + rows.length.toLocaleString('ar-EG') + ' سجل', 4 + Math.round(((i + 1) / manifest.tables.length) * 54));
+      update('تمت قراءة ' + table + ' — ' + rows.length.toLocaleString('ar-EG') + ' سجل', 4 + Math.round(((i + 1) / backupTables.length) * 54));
     }
 
     const students = allData.students || [];
@@ -9203,7 +9207,7 @@ async function createStudentSystemExcelBackup() {
         ['البيانات الشخصية']
       ];
       Object.entries(student).forEach(([key, value]) => aoa.push([key, andalusExcelCell(value)]));
-      for (const table of manifest.tables) {
+      for (const table of backupTables) {
         if (table === 'students') continue;
         const related = (allData[table] || []).filter(row => andalusExcelStudentKey(row) === studentId);
         if (related.length) andalusExcelAppendSection(aoa, table + ' (' + related.length + ')', related);
@@ -9215,19 +9219,19 @@ async function createStudentSystemExcelBackup() {
     }
 
     // Include every table as its own complete raw-data worksheet, including empty tables.
-    for (let i = 0; i < manifest.tables.length; i++) {
-      const table = manifest.tables[i];
+    for (let i = 0; i < backupTables.length; i++) {
+      const table = backupTables[i];
       const ws = andalusExcelRowsToSheet(allData[table], 'لا توجد سجلات في هذا الجدول');
       ws['!cols'] = [{ wch: 22 }, { wch: 28 }, { wch: 22 }, { wch: 22 }, { wch: 22 }];
       addSheet('جدول ' + table, ws);
-      update('إضافة أوراق البيانات الأصلية: ' + (i + 1) + ' من ' + manifest.tables.length, 80 + Math.round(((i + 1) / manifest.tables.length) * 16));
+      update('إضافة أوراق البيانات الأصلية: ' + (i + 1) + ' من ' + manifest.tables.length, 80 + Math.round(((i + 1) / backupTables.length) * 16));
     }
 
     update('جاري إنشاء ملف Excel النهائي...', 98);
     const fileName = 'Andalus-Interactive-Student-Backup-' + new Date().toISOString().replace(/[:.]/g, '-') + '.xlsx';
     XLSX.writeFile(wb, fileName, { compression: true });
     update('اكتمل التصدير.', 100);
-    if (resultBox) resultBox.innerHTML = '<b style="color:#15803d">تم إنشاء ملف Excel التفاعلي.</b><br>الطلاب: ' + students.length.toLocaleString('ar-EG') + ' — الجداول: ' + manifest.tables.length.toLocaleString('ar-EG') + ' — إجمالي السجلات: ' + totalRows.toLocaleString('ar-EG') + '<br>يتضمن دليلًا قابلًا للنقر وملفًا تفصيليًا لكل طالب وأوراقًا مستقلة لكل جدول. لم يتم تعديل قاعدة البيانات.';
+    if (resultBox) resultBox.innerHTML = '<b style="color:#15803d">تم إنشاء ملف Excel التفاعلي.</b><br>الطلاب: ' + students.length.toLocaleString('ar-EG') + ' — الجداول: ' + backupTables.length.toLocaleString('ar-EG') + ' — إجمالي السجلات: ' + totalRows.toLocaleString('ar-EG') + '<br>يتضمن دليلًا قابلًا للنقر وملفًا تفصيليًا لكل طالب وأوراقًا مستقلة لكل جدول. لم يتم تعديل قاعدة البيانات.';
     showToast('تم تجهيز نسخة Excel التفاعلية وبدء تنزيلها.', 'success');
   } catch (error) {
     console.error('Andalus Excel backup error:', error);
