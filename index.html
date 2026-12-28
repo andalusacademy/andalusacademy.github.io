@@ -8947,10 +8947,11 @@ async function createAndalusBackup() {
       const table = backupTables[i];
       let offset = 0, allRows = [], done = false;
       while (!done) {
-        const chunk = await andalusBackupRequest({ action: 'table', table, offset, limit: 500 });
-        allRows = allRows.concat(chunk.rows || []);
+        const chunk = await andalusBackupRequest({ action: 'table', table, offset, limit: 1000 });
+        if (!Array.isArray(chunk.rows)) throw new Error('استجابة غير مكتملة من جدول ' + table);
+        allRows.push(...chunk.rows);
         done = !!chunk.done;
-        offset += 500;
+        offset += 1000;
       }
       zip.file('database/' + table + '.json', JSON.stringify(allRows));
       andalusBackupProgress('تم حفظ جدول ' + table + ' (' + allRows.length + ' سجل)', 5 + Math.round(((i + 1) / backupTables.length) * 48));
@@ -9143,11 +9144,11 @@ async function createStudentSystemExcelBackup() {
       const table = backupTables[i];
       let offset = 0, rows = [], done = false;
       while (!done) {
-        const chunk = await andalusBackupRequest({ action: 'table', table, offset, limit: 500 });
+        const chunk = await andalusBackupRequest({ action: 'table', table, offset, limit: 1000 });
         if (!Array.isArray(chunk.rows)) throw new Error('استجابة غير مكتملة من جدول ' + table);
-        rows = rows.concat(chunk.rows);
+        rows.push(...chunk.rows);
         done = !!chunk.done;
-        offset += 500;
+        offset += 1000;
         if (offset > 10000000) throw new Error('تجاوز الجدول حد القراءة الآمن: ' + table);
       }
       allData[table] = rows;
