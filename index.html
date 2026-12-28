@@ -9075,6 +9075,170 @@ async function inspectAndalusBackup(file) {
   }
 }
 
+
+/* ANDALUS_INTERACTIVE_STUDENT_EXCEL_BACKUP_V1 */
+let andalusExcelBusy = false;
+
+function andalusExcelCell(value) {
+  if (value === null || value === undefined) return '';
+  if (value instanceof Date) return value.toISOString();
+  if (typeof value === 'object') return JSON.stringify(value);
+  return value;
+}
+function andalusExcelSheetName(value, fallback) {
+  let name = String(value || fallback || 'بيانات').replace(/[\\\/\?\*\[\]\:]/g, ' ').trim();
+  if (!name) name = fallback || 'بيانات';
+  return name.slice(0, 31);
+}
+function andalusExcelStudentKey(row) {
+  if (!row || typeof row !== 'object') return '';
+  const value = row.student_id ?? row.studentId ?? row.trainee_id ?? row.traineeId ?? row.student?.id ?? row.student?.student_id;
+  return value === null || value === undefined ? '' : String(value);
+}
+function andalusExcelRowsToSheet(rows, emptyLabel) {
+  const list = Array.isArray(rows) ? rows : [];
+  const keys = list.length ? [...new Set(list.flatMap(row => Object.keys(row || {})))] : [emptyLabel || 'الحالة'];
+  const aoa = [keys.map(k => String(k))];
+  if (list.length) list.forEach(row => aoa.push(keys.map(k => andalusExcelCell(row?.[k]))));
+  else aoa.push([emptyLabel || 'لا توجد سجلات']);
+  return XLSX.utils.aoa_to_sheet(aoa);
+}
+function andalusExcelAppendSection(aoa, title, rows) {
+  aoa.push([title]);
+  if (!rows.length) { aoa.push(['لا توجد سجلات مرتبطة']); aoa.push([]); return; }
+  const keys = [...new Set(rows.flatMap(row => Object.keys(row || {})))];
+  aoa.push(keys);
+  rows.forEach(row => aoa.push(keys.map(k => andalusExcelCell(row?.[k]))));
+  aoa.push([]);
+}
+
+async function createStudentSystemExcelBackup() {
+  if (andalusExcelBusy) return;
+  if (currentUser?.role !== 'admin') { showToast('تصدير النسخة الشاملة متاح لمدير الأكاديمية فقط.', 'error'); return; }
+  if (typeof XLSX === 'undefined') { showToast('مكتبة Excel غير متاحة؛ أعد تحميل الصفحة وحاول مرة أخرى.', 'error'); return; }
+  andalusExcelBusy = true;
+  const button = document.getElementById('and-excel-create');
+  const progress = document.getElementById('and-excel-progress');
+  const progressText = document.getElementById('and-excel-progress-text');
+  const progressBar = document.getElementById('and-excel-progress-bar');
+  const resultBox = document.getElementById('and-excel-result');
+  const update = (message, percent) => {
+    if (progress) progress.style.display = 'block';
+    if (progressText) progressText.textContent = message;
+    if (progressBar) progressBar.style.width = Math.max(0, Math.min(100, percent)) + '%';
+  };
+  if (button) button.disabled = true;
+  if (resultBox) resultBox.textContent = '';
+  try {
+    update('جاري الاتصال الآمن وقراءة فهرس الجداول...', 2);
+    const manifest = await andalusBackupRequest({ action: 'manifest' });
+    if (!Array.isArray(manifest.tables) || !manifest.tables.includes('students')) throw new Error('فهرس النسخة لا يحتوي على جدول الطلاب؛ تم إيقاف التصدير لحماية اكتمال النسخة.');
+    const allData = {};
+    let totalRows = 0;
+    for (let i = 0; i < manifest.tables.length; i++) {
+      const table = manifest.tables[i];
+      let offset = 0, rows = [], done = false;
+      while (!done) {
+        const chunk = await andalusBackupRequest({ action: 'table', table, offset, limit: 500 });
+        if (!Array.isArray(chunk.rows)) throw new Error('استجابة غير مكتملة من جدول ' + table);
+        rows = rows.concat(chunk.rows);
+        done = !!chunk.done;
+        offset += 500;
+        if (offset > 10000000) throw new Error('تجاوز الجدول حد القراءة الآمن: ' + table);
+      }
+      allData[table] = rows;
+      totalRows += rows.length;
+      update('تمت قراءة ' + table + ' — ' + rows.length.toLocaleString('ar-EG') + ' سجل', 4 + Math.round(((i + 1) / manifest.tables.length) * 54));
+    }
+
+    const students = allData.students || [];
+    if (!students.length) throw new Error('جدول الطلاب فارغ؛ لم يتم إنشاء ملف قد يبدو نسخة احتياطية ناقصة.');
+    const wb = XLSX.utils.book_new();
+    wb.Workbook = { Views: [{ RTL: true }] };
+    const usedNames = new Set();
+    const addSheet = (preferred, ws) => {
+      let name = andalusExcelSheetName(preferred, 'بيانات');
+      const base = name;
+      let n = 2;
+      while (usedNames.has(name)) {
+        const suffix = '-' + n++;
+        name = base.slice(0, 31 - suffix.length) + suffix;
+      }
+      usedNames.add(name);
+      XLSX.utils.book_append_sheet(wb, ws, name);
+      return name;
+    };
+
+    const indexRows = [['رقم القيد', 'اسم الطالب', 'الفرع', 'البرنامج', 'الحالة', 'فتح الملف التفصيلي']];
+    const studentSheetNames = [];
+    students.forEach((student, index) => {
+      const id = student.id ?? student.student_id ?? '';
+      const studentName = student.name ?? student.full_name ?? student.student_name ?? ('طالب ' + (index + 1));
+      const sheetName = addSheet('طالب ' + (index + 1) + ' ' + studentName, XLSX.utils.aoa_to_sheet([['جاري تجهيز ملف الطالب...']]));
+      studentSheetNames.push(sheetName);
+      indexRows.push([
+        andalusExcelCell(id), andalusExcelCell(studentName),
+        andalusExcelCell(student.branch ?? ''), andalusExcelCell(student.program ?? ''),
+        andalusExcelCell(student.status ?? student.is_active ?? ''),
+        { t: 's', v: 'فتح ملف الطالب', l: { Target: "#'" + sheetName.replace(/'/g, "''") + "'!A1" } }
+      ]);
+    });
+    const indexSheet = XLSX.utils.aoa_to_sheet(indexRows);
+    indexSheet['!cols'] = [{ wch: 18 }, { wch: 30 }, { wch: 18 }, { wch: 24 }, { wch: 16 }, { wch: 20 }];
+    addSheet('دليل الطلاب', indexSheet);
+    // Put the directory first in workbook order.
+    const directoryName = wb.SheetNames[wb.SheetNames.length - 1];
+    wb.SheetNames = [directoryName, ...wb.SheetNames.filter(n => n !== directoryName)];
+
+    for (let i = 0; i < students.length; i++) {
+      const student = students[i];
+      const studentId = String(student.id ?? student.student_id ?? '');
+      const sheetName = studentSheetNames[i];
+      const aoa = [
+        ['ملف الطالب — مركز الأندلس'],
+        ['رقم القيد', andalusExcelCell(student.id ?? student.student_id ?? '')],
+        ['الاسم', andalusExcelCell(student.name ?? student.full_name ?? student.student_name ?? '')],
+        ['تاريخ إنشاء النسخة', new Date().toLocaleString('ar-EG')],
+        [],
+        ['البيانات الشخصية']
+      ];
+      Object.entries(student).forEach(([key, value]) => aoa.push([key, andalusExcelCell(value)]));
+      for (const table of manifest.tables) {
+        if (table === 'students') continue;
+        const related = (allData[table] || []).filter(row => andalusExcelStudentKey(row) === studentId);
+        if (related.length) andalusExcelAppendSection(aoa, table + ' (' + related.length + ')', related);
+      }
+      const ws = XLSX.utils.aoa_to_sheet(aoa);
+      ws['!cols'] = [{ wch: 30 }, { wch: 48 }, { wch: 24 }, { wch: 24 }];
+      wb.Sheets[sheetName] = ws;
+      update('جاري تجهيز الملفات التفصيلية: ' + (i + 1) + ' من ' + students.length, 60 + Math.round(((i + 1) / students.length) * 20));
+    }
+
+    // Include every table as its own complete raw-data worksheet, including empty tables.
+    for (let i = 0; i < manifest.tables.length; i++) {
+      const table = manifest.tables[i];
+      const ws = andalusExcelRowsToSheet(allData[table], 'لا توجد سجلات في هذا الجدول');
+      ws['!cols'] = [{ wch: 22 }, { wch: 28 }, { wch: 22 }, { wch: 22 }, { wch: 22 }];
+      addSheet('جدول ' + table, ws);
+      update('إضافة أوراق البيانات الأصلية: ' + (i + 1) + ' من ' + manifest.tables.length, 80 + Math.round(((i + 1) / manifest.tables.length) * 16));
+    }
+
+    update('جاري إنشاء ملف Excel النهائي...', 98);
+    const fileName = 'Andalus-Interactive-Student-Backup-' + new Date().toISOString().replace(/[:.]/g, '-') + '.xlsx';
+    XLSX.writeFile(wb, fileName, { compression: true });
+    update('اكتمل التصدير.', 100);
+    if (resultBox) resultBox.innerHTML = '<b style="color:#15803d">تم إنشاء ملف Excel التفاعلي.</b><br>الطلاب: ' + students.length.toLocaleString('ar-EG') + ' — الجداول: ' + manifest.tables.length.toLocaleString('ar-EG') + ' — إجمالي السجلات: ' + totalRows.toLocaleString('ar-EG') + '<br>يتضمن دليلًا قابلًا للنقر وملفًا تفصيليًا لكل طالب وأوراقًا مستقلة لكل جدول. لم يتم تعديل قاعدة البيانات.';
+    showToast('تم تجهيز نسخة Excel التفاعلية وبدء تنزيلها.', 'success');
+  } catch (error) {
+    console.error('Andalus Excel backup error:', error);
+    if (resultBox) resultBox.textContent = 'تعذر إنشاء النسخة الشاملة: ' + (error?.message || error) + ' — لم يتم تعديل أي بيانات.';
+    showToast('فشل تصدير Excel: ' + (error?.message || error), 'error');
+  } finally {
+    andalusExcelBusy = false;
+    if (button) button.disabled = false;
+  }
+}
+
 function showExportMenu() {
   if (currentUser.role !== 'admin') { showToast('هذه الميزة للمدير فقط', 'error'); return; }
   document.getElementById('modal-export').classList.add('open');
