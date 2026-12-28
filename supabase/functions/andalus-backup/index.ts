@@ -6,7 +6,9 @@ const CORS = {
   "Access-Control-Allow-Methods": "POST, OPTIONS",
   "Content-Type": "application/json; charset=utf-8"
 };
-const TABLES = ["users","programs","students","attendance","subjects","grades","procedures","student_files","reservations","lectures","lecture_attendance","leads","payments","user_profiles","activity_log","session_log","expenses","schedule_sessions","tasks","certificate_templates","exams","exam_questions","exam_attempts","contact_log","system_settings","marketing_campaigns","lead_followups","student_evaluations","alumni_placements","cash_register_logs","gallery_albums","gallery_photos","competitions","competition_entries","attendance_session_exclusions","quiz_bank_questions","quiz_settings","quiz_daily_sessions","quiz_answers","quiz_weekly_scores","certificate_records","daily_revenue","ai_conversations","student_achievements","competition_security_logs","competition_face_enrollments","competition_face_verified_sessions","weekly_quiz_access_audit","student_disciplinary_actions","student_requests","notifications","andalus_ai_tasks","student_portal_access_logs","study_summaries","study_summary_questions","study_summary_orders","study_summary_entitlements","study_summary_activity","notification_receipts","student_device_bindings","student_device_auth_attempts","student_passkeys","student_passkey_challenges","student_passkey_sessions","study_summary_packages","study_summary_package_items","golden_league_settings","golden_league_question_starts","employee_activity_log","student_ai_plans","student_ai_access","student_ai_orders","student_ai_usage_daily","student_ai_sessions","exam_drafts","exam_student_targets","exam_grade_attempts","exam_question_generation_batches","exam_question_bank","staff_attendance_settings","staff_attendance_credentials","staff_attendance_challenges","staff_attendance_shifts","staff_attendance_sessions","staff_attendance_events","staff_attendance_exceptions","study_summary_target_students","study_summary_store_state","academy_videos","academy_video_orders","academy_video_entitlements","academy_video_settings","private.paper_exam_results"];
+const TABLES = ["users","programs","students","attendance","subjects","grades","procedures","student_files","reservations","lectures","lecture_attendance","leads","payments","user_profiles","activity_log","session_log","expenses","schedule_sessions","tasks","certificate_templates","exams","exam_questions","exam_attempts","contact_log","system_settings","marketing_campaigns","lead_followups","student_evaluations","alumni_placements","cash_register_logs","gallery_albums","gallery_photos","competitions","competition_entries","attendance_session_exclusions","quiz_bank_questions","quiz_settings","quiz_daily_sessions","quiz_answers","quiz_weekly_scores","certificate_records","daily_revenue","ai_conversations","student_achievements","competition_security_logs","competition_face_enrollments","competition_face_verified_sessions","weekly_quiz_access_audit","student_disciplinary_actions","student_requests","notifications","andalus_ai_tasks","student_portal_access_logs","study_summaries","study_summary_questions","study_summary_orders","study_summary_entitlements","study_summary_activity","notification_receipts","student_device_bindings","student_device_auth_attempts","student_passkeys","student_passkey_challenges","student_passkey_sessions","study_summary_packages","study_summary_package_items","golden_league_settings","golden_league_question_starts","employee_activity_log","student_ai_plans","student_ai_access","student_ai_orders","student_ai_usage_daily","student_ai_sessions","exam_drafts","exam_student_targets","exam_grade_attempts","exam_question_generation_batches","exam_question_bank","staff_attendance_settings","staff_attendance_credentials","staff_attendance_challenges","staff_attendance_shifts","staff_attendance_sessions","staff_attendance_events","staff_attendance_exceptions","study_summary_target_students","study_summary_store_state","academy_videos","academy_video_orders","academy_video_entitlements","academy_video_settings"];
+const PRIVATE_TABLES = ["private.paper_exam_results"];
+const ALL_TABLES = [...TABLES, ...PRIVATE_TABLES];
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: CORS });
 
@@ -44,6 +46,7 @@ Deno.serve(async (req: Request) => {
         format_version: 1,
         created_at: new Date().toISOString(),
         tables: TABLES,
+        private_tables: PRIVATE_TABLES,
         buckets: (buckets || []).map((b: any) => ({ name: b.name, id: b.id, public: b.public })),
         auth_users_note: "User metadata only; passwords and password hashes are not exportable."
       });
@@ -57,7 +60,7 @@ Deno.serve(async (req: Request) => {
 
     if (action === "table") {
       const table = String(body?.table || "");
-      if (!TABLES.includes(table)) return json({ error: "جدول غير مسموح." }, 400);
+      if (!ALL_TABLES.includes(table)) return json({ error: "جدول غير مسموح." }, 400);
       const offset = Math.max(0, Math.min(Number(body?.offset) || 0, 10000000));
       const limit = Math.max(1, Math.min(Number(body?.limit) || 500, 1000));
       if (table === "private.paper_exam_results") {
@@ -69,7 +72,35 @@ Deno.serve(async (req: Request) => {
         const rows = Array.isArray(data?.rows) ? data.rows : [];
         return json({ table, offset, count: rows.length, rows, done: data?.done ?? rows.length < limit });
       }
-      const { data, error } = await db.from(table).select("*").range(offset, offset + limit - 1);
+      const parts = table.split(".");
+      const query = parts.length === 2 ? db.schema(parts[0]).from(parts[1]) : db.from(table);
+      if (table === "employee_activity_log") {
+        // Keep the bigint cursor as text to avoid precision loss in JavaScript.
+        const rawCursor = body?.cursor_id;
+        const cursorId = rawCursor === null || rawCursor === undefined || rawCursor === ""
+          ? null
+          : String(rawCursor);
+        if (cursorId !== null && !/^\\d+$/.test(cursorId)) {
+          return json({ error: "مؤشر قراءة غير صالح." }, 400);
+        }
+        // Apply filters before ordering/limit transforms so PostgREST receives id=gt.<cursor>.
+        let activityQuery = query.select("*");
+        if (cursorId !== null) activityQuery = activityQuery.gt("id", cursorId);
+        const { data, error } = await activityQuery
+          .order("id", { ascending: true })
+          .limit(limit);
+        if (error) throw error;
+        const rows = data || [];
+        const nextCursor = rows.length ? String(rows[rows.length - 1].id) : cursorId;
+        return json({
+          table,
+          count: rows.length,
+          rows,
+          done: rows.length < limit,
+          next_cursor_id: nextCursor
+        });
+      }
+      const { data, error } = await query.select("*").range(offset, offset + limit - 1);
       if (error) throw error;
       return json({ table, offset, count: (data || []).length, rows: data || [], done: (data || []).length < limit });
     }
