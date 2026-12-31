@@ -8558,23 +8558,33 @@ async function toggleEmployee(id, active) {
 
 async function deleteEmployee(id) {
   if (!currentUser || currentUser.role !== 'admin') { showToast('حذف الموظفين للمدير فقط', 'error'); return; }
-  if (!confirm('هل تريد حذف هذا الموظف؟ (سيُحذف من user_profiles فقط — للحذف الكامل من Auth استخدم Dashboard)')) return;
-  await sb.from('user_profiles').delete().eq('id', id);
-  await logActivity('delete', 'حذف موظف');
-  loadEmployees();
-  showToast('تم الحذف');
+  if (id === currentAuth?.id) { showToast('لا يمكن حذف حساب المدير الذي تستخدمه حاليًا', 'error'); return; }
+  if (!confirm('تأكيد الحذف النهائي لهذا الموظف؟ سيتم حذف حساب الدخول وملف الموظف وجميع سجلات البصمة والحضور والانصراف والاستثناءات المرتبطة به. لا يمكن التراجع عن الحذف.')) return;
+  showToast('جاري حذف الموظف وسجلاته المرتبطة…', 'info');
+  const { data, error } = await sb.functions.invoke('admin-delete-employee', { body: { employeeId: id } });
+  if (error || !data?.ok) {
+    showToast('تعذر الحذف النهائي: ' + (data?.message || error?.message || 'حدث خطأ غير معروف'), 'error');
+    return;
+  }
+  await logActivity('delete', 'حذف موظف نهائيًا');
+  await loadEmployees();
+  showToast('تم حذف الموظف نهائيًا وحذف سجلات البصمة والحضور المرتبطة به', 'success');
 }
 
 async function bulkDeleteEmployees() {
   if (!currentUser || currentUser.role !== 'admin') { showToast('حذف الموظفين للمدير فقط', 'error'); return; }
-  const selected = [...document.querySelectorAll('.emp-row-cb:checked')].map(cb => cb.value);
-  if (!selected.length) { showToast('اختر موظف واحد على الأقل أولاً', 'error'); return; }
-  if (!confirm(`تأكيد حذف ${selected.length} موظف؟ (من user_profiles فقط — للحذف الكامل من Auth استخدم Dashboard)`)) return;
-  const { error } = await sb.from('user_profiles').delete().in('id', selected);
-  if (error) { showToast('خطأ: ' + error.message, 'error'); return; }
-  await logActivity('delete', `حذف جماعي: ${selected.length} موظف`);
-  showToast(`✅ تم حذف ${selected.length} موظف`);
-  loadEmployees();
+  const selected = [...document.querySelectorAll('.emp-row-cb:checked')].map(cb => cb.value).filter(id => id !== currentAuth?.id);
+  if (!selected.length) { showToast('اختر موظفًا واحدًا على الأقل أولًا', 'error'); return; }
+  if (!confirm(`تأكيد الحذف النهائي لعدد ${selected.length} موظف؟ سيتم حذف حسابات الدخول وملفات الموظفين وجميع سجلات البصمة والحضور والانصراف والاستثناءات المرتبطة بهم. لا يمكن التراجع عن الحذف.`)) return;
+  showToast('جاري تنفيذ الحذف النهائي للموظفين المحددين…', 'info');
+  const { data, error } = await sb.functions.invoke('admin-delete-employee', { body: { employeeIds: selected } });
+  if (error || !data?.ok) {
+    showToast('تعذر إكمال الحذف النهائي: ' + (data?.message || error?.message || 'حدث خطأ غير معروف'), 'error');
+    return;
+  }
+  await logActivity('delete', `حذف جماعي نهائي: ${data.deletedCount || selected.length} موظف`);
+  await loadEmployees();
+  showToast(`تم الحذف النهائي بنجاح: ${data.deletedCount || selected.length} موظف`, 'success');
 }
 
 async function resetEmployeePassword(id, username) {
