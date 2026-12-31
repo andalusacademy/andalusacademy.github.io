@@ -8563,7 +8563,9 @@ async function deleteEmployee(id) {
   showToast('جاري حذف الموظف وسجلاته المرتبطة…', 'info');
   const { data, error } = await sb.functions.invoke('admin-delete-employee', { body: { employeeId: id } });
   if (error || !data?.ok) {
-    showToast('تعذر الحذف النهائي: ' + (data?.message || error?.message || 'حدث خطأ غير معروف'), 'error');
+    let detail = data?.message || error?.message || 'حدث خطأ غير معروف';
+    try { if (error?.context?.json) { const body = await error.context.json(); detail = body?.message || body?.error || detail; } } catch (_) {}
+    showToast('تعذر الحذف النهائي: ' + detail, 'error');
     return;
   }
   await logActivity('delete', 'حذف موظف نهائيًا');
@@ -8579,7 +8581,9 @@ async function bulkDeleteEmployees() {
   showToast('جاري تنفيذ الحذف النهائي للموظفين المحددين…', 'info');
   const { data, error } = await sb.functions.invoke('admin-delete-employee', { body: { employeeIds: selected } });
   if (error || !data?.ok) {
-    showToast('تعذر إكمال الحذف النهائي: ' + (data?.message || error?.message || 'حدث خطأ غير معروف'), 'error');
+    let detail = data?.message || error?.message || 'حدث خطأ غير معروف';
+    try { if (error?.context?.json) { const body = await error.context.json(); detail = body?.message || body?.error || detail; } } catch (_) {}
+    showToast('تعذر إكمال الحذف النهائي: ' + detail, 'error');
     return;
   }
   await logActivity('delete', `حذف جماعي نهائي: ${data.deletedCount || selected.length} موظف`);
